@@ -32,7 +32,7 @@ export function MobileNavigation() {
   }, [open]);
 
   return <div className="xl:hidden">
-    <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className="grid size-12 place-items-center rounded-xl border border-white/20 bg-white/5 text-white" aria-expanded={open} aria-controls="mobile-menu" aria-haspopup="dialog" aria-label="Open menu"><Menu aria-hidden="true" /></button>
+    <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className="grid size-12 place-items-center rounded-xl border border-line bg-white text-navy-950" aria-expanded={open} aria-controls="mobile-menu" aria-haspopup="dialog" aria-label="Open menu"><Menu aria-hidden="true" /></button>
     <dialog ref={dialogRef} id="mobile-menu" aria-label="Navigation menu" className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-navy-950/50" onCancel={(event) => { event.preventDefault(); setOpen(false); }} onKeyDown={(event) => {
       // Keep keyboard focus inside the open menu; the native modal lets Tab escape to the browser UI.
       if (event.key !== "Tab") return;

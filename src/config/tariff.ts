@@ -14,4 +14,4 @@ export const tariff: Record<VehicleId, Record<TripType, number>> = {
 export const tripTypeLabels: Record<TripType, string> = { "one-way": "One way drop", "round-trip": "Round trip" };
 
 /** What the distance-based estimate does not include; the operator confirms these. */
-export const fareExclusions = "Toll, parking, state permit and driver allowance, if applicable, are extra and confirmed by the operator.";
+export const fareExclusions = "Toll, parking and permit charges are extra.";

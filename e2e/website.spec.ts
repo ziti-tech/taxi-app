@@ -32,7 +32,7 @@ test.describe("homepage responsiveness", () => {
       await expect(page).toHaveTitle(new RegExp(brand));
       await expect(page.locator("h1")).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      const brandBox = await page.locator("header strong").boundingBox();
+      const brandBox = await page.locator("header img").boundingBox();
       const callBox = await page.locator('header a[href^="tel:"]').boundingBox();
       expect(brandBox!.x + brandBox!.width).toBeLessThanOrEqual(callBox!.x);
       for (const removed of ["Ways to travel", "Airport transfers", "How it works", "Customer stories", "Helpful answers", "Before you book"]) {
@@ -59,7 +59,7 @@ test("mobile navigation traps focus, closes on Escape/resize and preserves the c
   await expect(dialog).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await page.getByRole("navigation", { name: "Mobile navigation", exact: true }).getByRole("link", { name: "Our Fleet", exact: true }).click();
+  await page.getByRole("navigation", { name: "Mobile navigation", exact: true }).getByRole("link", { name: "Tariff", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   expect(new URL(page.url()).searchParams.get("drop")).toBe("Chennai");
   await expect(page.locator("#book").getByLabel("Drop location", { exact: true })).toHaveValue("Chennai");
@@ -134,6 +134,7 @@ test("trip edits, capacity checks and draft restoration retain the latest journe
 test("fleet and ride step show the per-km tariff and update the estimate per vehicle and trip type", async ({ page }) => {
   await page.goto("/");
   const fleet = page.locator("#fleet");
+  await expect(fleet.getByText("Toll, parking and permit extra.", { exact: false })).toBeVisible();
   for (const [name, oneWay, roundTrip] of [["Sedan", "₹15/km", "₹14/km"], ["SUV", "₹20/km", "₹19/km"], ["Innova Crysta", "₹22/km", "₹20/km"]]) {
     const card = fleet.locator("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card.locator("dd").nth(0)).toHaveText(oneWay);
@@ -183,12 +184,16 @@ test("validation and keyboard date/time dialogs work at 320px", async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("reduced motion avoids downloading autoplay video; video remains an explicit action", async ({ page }) => {
+test("the homepage loads no video on mobile or desktop and shows the logo", async ({ page }) => {
   const videos: string[] = [];
-  page.on("request", (request) => { if (request.url().endsWith(".mp4")) videos.push(request.url()); });
-  await page.setViewportSize({ width: 375, height: 900 });
-  await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("button", { name: "Play taxi video", exact: true })).toBeVisible();
+  page.on("request", (request) => { if (/\.(mp4|webm)$/.test(new URL(request.url()).pathname)) videos.push(request.url()); });
+  for (const width of [375, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.locator("video")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Play taxi video" })).toHaveCount(0);
+    await expect(page.locator("header").getByRole("img", { name: "namma oneway drop taxi home" })).toBeVisible();
+  }
   expect(videos).toEqual([]);
   await expect(page.locator("h1")).toHaveCSS("opacity", "1");
 });

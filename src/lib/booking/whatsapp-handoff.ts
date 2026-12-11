@@ -1,4 +1,4 @@
-import { tripTypeLabels } from "@/config/tariff";
+import { fareExclusions, tripTypeLabels } from "@/config/tariff";
 import { bookingVehicles } from "@/data/booking-vehicles";
 import { createTripSchema, passengerSchema } from "@/schemas/booking";
 import type { BookingDraft } from "@/types/booking";
@@ -26,7 +26,7 @@ export function createWhatsAppHandoff(draft: BookingDraft, businessNumber: strin
     ...(trip.tripType === "round-trip" && trip.returnDate && trip.returnTime ? [`Return: ${formatTripDateTime(trip.returnDate, trip.returnTime)} IST`] : []),
     `Passengers: ${trip.passengers}`,
     `Vehicle: ${vehicle.name}`,
-    `Fare: ${describeFare(estimateFare(trip, vehicle.id))}`,
+    `Fare: ${describeFare(estimateFare(trip, vehicle.id))}. ${fareExclusions}`,
     `Name: ${passenger.fullName}`,
     `Mobile: ${normalizeIndianMobile(passenger.mobile)}`,
     ...(passenger.email ? [`Email: ${passenger.email}`] : []),
