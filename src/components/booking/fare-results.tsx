@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { Check, LoaderCircle, Luggage, Pencil, UsersRound } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa6";
 import { fareExclusions, minimumKm, tripTypeLabels } from "@/config/tariff";
@@ -63,6 +64,7 @@ export function FareResults({ request, onEdit }: { request: BookingRequest; onEd
       const fare = estimateFare(trip, vehicle.id, routeKm);
       const preferred = request.vehicleId === vehicle.id;
       return <article key={vehicle.id} aria-labelledby={`cab-${vehicle.id}`} className={cn("flex flex-col rounded-2xl border-2 bg-white p-4 sm:p-5", preferred ? "border-amber-500" : "border-line")}>
+        <div className="relative -mx-2 -mt-2 mb-3 aspect-[16/9] overflow-hidden rounded-xl bg-[#edf1f4] sm:-mx-3 sm:-mt-3"><Image src={vehicle.photo.src} alt={vehicle.photo.alt} fill sizes="(min-width: 768px) 30vw, 100vw" className="object-cover" /></div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><h3 id={`cab-${vehicle.id}`} className="text-lg font-extrabold text-navy-950">{vehicle.name}</h3><p className="text-xs text-muted">{vehicle.exampleModels}</p></div>
           {preferred && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#fff3cf] px-2 py-1 text-[11px] font-extrabold text-navy-900"><Check aria-hidden="true" size={13} />Your pick</span>}
