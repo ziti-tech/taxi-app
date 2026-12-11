@@ -40,7 +40,7 @@ export function SwipeToCall({ href, phone }: { href: string; phone: string }) {
       className={`relative mt-2 flex h-14 w-full select-none items-center overflow-hidden rounded-full border px-1.5 text-white shadow-inner transition-colors ${completed ? "border-amber-500 bg-amber-500/15" : "border-white/15 bg-white/[.06]"}`}
     >
       <span ref={fillRef} className="pointer-events-none absolute inset-y-0 left-0 w-12 rounded-full bg-gradient-to-r from-amber-500/40 to-amber-500/15 transition-opacity duration-100" style={{ opacity: dragging || completed ? 1 : .2 }} />
-      <span className={`pointer-events-none absolute inset-0 flex items-center justify-center px-14 text-[clamp(1.25rem,5.5vw,1.75rem)] font-extrabold tracking-[-.025em] transition-colors ${dragging || completed ? "text-white" : "text-white/90"}`}>{completed ? "Calling…" : phone}</span>
+      <span className={`pointer-events-none absolute inset-0 flex items-center justify-center whitespace-nowrap pl-12 pr-8 text-[clamp(1rem,5.2vw,1.75rem)] font-extrabold tracking-[-.025em] transition-colors ${dragging || completed ? "text-white" : "text-white/90"}`}>{completed ? "Calling…" : phone}</span>
       <span className={`pointer-events-none absolute right-3 flex items-center transition-all ${dragging ? "text-amber-500 opacity-100" : "text-amber-500/65"}`} aria-hidden="true"><ArrowRight size={14}/><ArrowRight className="-ml-1.5" size={14}/></span>
       <button
         ref={handleRef}

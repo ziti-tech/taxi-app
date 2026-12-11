@@ -9,7 +9,7 @@ export function BookingSummary({ draft, compact = false }: { draft: BookingDraft
   const vehicle = bookingVehicles.find((item) => item.id === draft.vehicleId);
   if (!draft.trip) return <aside className="rounded-2xl border border-line bg-white p-5"><p className="text-xs font-extrabold uppercase tracking-[.12em] text-muted">Your trip</p><p className="mt-3 text-sm leading-6 text-muted">Your journey summary will appear as you complete the booking.</p></aside>;
   const trip = draft.trip;
-  const fare = estimateFare(trip, draft.vehicleId);
+  const fare = estimateFare(trip, draft.vehicleId, draft.routeKm);
   return <aside aria-label="Current booking summary" className="rounded-2xl border border-line bg-white p-5">
     <p className="text-xs font-extrabold uppercase tracking-[.12em] text-muted">Your trip</p>
     <div className="mt-4">

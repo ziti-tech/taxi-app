@@ -18,7 +18,7 @@ export function HeroMotionControls() {
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   if (reducedMotion) return null;
 
-  return <button type="button" aria-pressed={paused} className="hero-motion-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/25 bg-navy-950/80 px-3 text-xs font-bold text-white/80 hover:text-white" onClick={(event) => {
+  return <button type="button" aria-pressed={paused} className="hero-motion-control mt-4 hidden min-h-11 md:inline-flex items-center gap-2 rounded-lg border border-white/25 bg-navy-950/80 px-3 text-xs font-bold text-white/80 hover:text-white" onClick={(event) => {
     const next = !paused;
     setPaused(next);
     const section = event.currentTarget.closest("section");

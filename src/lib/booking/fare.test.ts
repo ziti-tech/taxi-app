@@ -16,9 +16,9 @@ describe("per-km tariff", () => {
   });
 
   it.each([
-    ["sedan", "one-way", 160 * 15], ["sedan", "round-trip", 320 * 14],
-    ["suv", "one-way", 160 * 20], ["suv", "round-trip", 320 * 19],
-    ["crysta", "one-way", 160 * 22], ["crysta", "round-trip", 320 * 20],
+    ["sedan", "one-way", 165 * 15], ["sedan", "round-trip", 330 * 14],
+    ["suv", "one-way", 165 * 20], ["suv", "round-trip", 330 * 19],
+    ["crysta", "one-way", 165 * 22], ["crysta", "round-trip", 330 * 20],
   ] as const)("prices %s %s from distance × rate", (vehicle, tripType, expected) => {
     const fare = estimateFare(tripType === "one-way" ? oneWay : roundTrip, vehicle);
     expect(fare.status).toBe("estimated");
@@ -26,8 +26,14 @@ describe("per-km tariff", () => {
   });
 
   it("bills round trips for both directions", () => {
-    expect(tripDistanceKm(oneWay)).toBe(160);
-    expect(tripDistanceKm(roundTrip)).toBe(320);
+    expect(tripDistanceKm(oneWay)).toBe(165);
+    expect(tripDistanceKm(roundTrip)).toBe(330);
+  });
+
+  it("prefers a live road distance over the built-in table", () => {
+    const fare = estimateFare({ ...oneWay, drop: "Salem" }, "sedan", 212);
+    expect(fare).toMatchObject({ status: "estimated", distanceKm: 212, amount: { amount: 212 * 15 } });
+    expect(tripDistanceKm(roundTrip, 170)).toBe(340);
   });
 
   it("shows the per-km rate when the distance is unknown", () => {

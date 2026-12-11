@@ -24,18 +24,21 @@ export function routeDistanceKm(pickup: string, drop: string): number | null {
   return entry ? entry[2] : null;
 }
 
-/** Trip distance used for billing: round trips cover the journey both ways. */
-export function tripDistanceKm(trip: Pick<TripDetails, "pickup" | "drop" | "tripType">) {
-  const oneWay = routeDistanceKm(trip.pickup, trip.drop);
+/**
+ * Trip distance used for billing: round trips cover the journey both ways.
+ * `oneWayKm` is the live road distance when known; otherwise the built-in table is used.
+ */
+export function tripDistanceKm(trip: Pick<TripDetails, "pickup" | "drop" | "tripType">, oneWayKm?: number | null) {
+  const oneWay = oneWayKm ?? routeDistanceKm(trip.pickup, trip.drop);
   return oneWay === null ? null : trip.tripType === "round-trip" ? oneWay * 2 : oneWay;
 }
 
-export function estimateFare(trip: Pick<TripDetails, "pickup" | "drop" | "tripType">, vehicleId: string | null | undefined): FareEstimate {
+export function estimateFare(trip: Pick<TripDetails, "pickup" | "drop" | "tripType">, vehicleId: string | null | undefined, oneWayKm?: number | null): FareEstimate {
   if (!isTariffVehicle(vehicleId)) return { status: "vehicle-required", message: "Choose a vehicle to see its per-km rate." };
   const rate = ratePerKm(vehicleId, trip.tripType);
-  const distanceKm = tripDistanceKm(trip);
+  const distanceKm = tripDistanceKm(trip, oneWayKm);
   if (distanceKm === null) return { status: "rate-only", ratePerKm: rate, message: `Charged at ₹${rate}/km. The operator will confirm the distance for this route. ${fareExclusions}` };
-  return { status: "estimated", ratePerKm: rate, distanceKm, amount: { amount: distanceKm * rate, currency: "INR" }, message: `Approx. ${distanceKm} km × ₹${rate}/km. Final km confirmed by the operator. ${fareExclusions}` };
+  return { status: "estimated", ratePerKm: rate, distanceKm, amount: { amount: distanceKm * rate, currency: "INR" }, message: `Approx. ${distanceKm} km by road × ₹${rate}/km. Final km confirmed by the operator. ${fareExclusions}` };
 }
 
 export function formatInr(amount: number) { return `₹${amount.toLocaleString("en-IN")}`; }

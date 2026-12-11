@@ -18,6 +18,11 @@ async function openRides(page: Page, extra: Record<string, string> = {}) {
   await widget.getByRole("button", { name: "Check fare", exact: true }).click();
   await expect(page.locator("#booking-details").getByRole("heading", { name: "Choose your ride", exact: true })).toBeVisible();
 }
+// Map services are blocked by default so tests use the built-in distance table and never depend on outside servers.
+test.beforeEach(async ({ page }) => {
+  await page.route(/photon\.komoot\.io|router\.project-osrm\.org/, (route) => route.abort());
+});
+
 async function noAxeViolations(page: Page) {
   const result = await new AxeBuilder({ page }).withTags(tags).analyze();
   expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([]);
@@ -94,11 +99,11 @@ test("route/fleet selection and the full enquiry stay in one document without se
   const href = await flow.getByRole("link", { name: "Open WhatsApp to send enquiry", exact: true }).getAttribute("href");
   const handoff = new URL(href!);
   expect(handoff.origin).toBe("https://wa.me");
-  expect(handoff.pathname).toBe("/919884744218");
+  expect(handoff.pathname).toBe("/917204994218");
   expect(handoff.searchParams.get("text")).toContain("Audit Test Passenger");
   expect(handoff.searchParams.get("text")).toContain("Innova Crysta");
   expect(handoff.searchParams.get("text")).toContain("Chennai");
-  expect(handoff.searchParams.get("text")).toContain("Fare: ₹3,520 estimated (approx. 160 km × ₹22/km)");
+  expect(handoff.searchParams.get("text")).toContain("Fare: ₹3,630 estimated (approx. 165 km × ₹22/km)");
   expect(await page.evaluate(() => (window as Window & { auditHandoff?: string }).auditHandoff)).toBe(href);
   await expect(flow.getByText(/enquiry has not been sent by this website/)).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
@@ -119,7 +124,7 @@ test("trip edits, capacity checks and draft restoration retain the latest journe
   await expect(flow.getByRole("button", { name: "Continue to details", exact: true })).toBeDisabled();
   await expect(flow.getByRole("radio", { name: "SUV", exact: true })).toBeDisabled();
   await flow.getByRole("radio", { name: "Innova Crysta", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹6,600")).toBeVisible();
+  await expect(flow.getByText("Estimated fare ₹6,424")).toBeVisible();
   await flow.getByRole("button", { name: "Back to trip form", exact: true }).first().click();
   await expect(page.locator("#book").getByLabel("Drop location", { exact: true })).toHaveValue("Madurai");
   await page.evaluate(() => window.history.replaceState(null, "", "/"));
@@ -142,11 +147,11 @@ test("fleet and ride step show the per-km tariff and update the estimate per veh
   }
   await openRides(page);
   const flow = page.locator("#booking-details");
-  await expect(flow.getByText("Approx. 160 km", { exact: true })).toBeVisible();
+  await expect(flow.getByText("Approx. 165 km", { exact: true })).toBeVisible();
   await flow.getByRole("radio", { name: "Sedan", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹2,400")).toBeVisible();
+  await expect(flow.getByText("Estimated fare ₹2,475")).toBeVisible();
   await flow.getByRole("radio", { name: "SUV", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹3,200")).toBeVisible();
+  await expect(flow.getByText("Estimated fare ₹3,300")).toBeVisible();
   await flow.getByRole("button", { name: "Back", exact: true }).click();
   await flow.locator("label").filter({ hasText: "Round trip" }).click();
   await flow.locator('[data-picker-label="Return date"]').click();
@@ -155,8 +160,31 @@ test("fleet and ride step show the per-km tariff and update the estimate per veh
   await flow.locator('[data-picker-label="Return time"]').click();
   await page.getByRole("dialog", { name: "Choose return time" }).getByRole("button", { name: /^6:00\s*pm$/i }).click();
   await flow.getByRole("button", { name: "Continue to rides", exact: true }).click();
-  await expect(flow.getByText("Approx. 320 km (both ways)", { exact: true })).toBeVisible();
-  await expect(flow.getByText("Estimated fare ₹6,080")).toBeVisible();
+  await expect(flow.getByText("Approx. 330 km (both ways)", { exact: true })).toBeVisible();
+  await expect(flow.getByText("Estimated fare ₹6,270")).toBeVisible();
+});
+
+test("OpenStreetMap suggestions fill the drop location and live road distance prices the trip", async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  const searches: string[] = [];
+  await page.route(/photon\.komoot\.io\/api/, async (route) => {
+    searches.push(new URL(route.request().url()).searchParams.get("q") ?? "");
+    await route.fulfill({ json: { features: [{ geometry: { coordinates: [78.1, 11.66] }, properties: { name: "Salem Junction", city: "Salem", state: "Tamil Nadu", countrycode: "IN", osm_type: "N", osm_id: "3" } }] } });
+  });
+  await page.route(/router\.project-osrm\.org/, (route) => route.fulfill({ json: { code: "Ok", routes: [{ distance: 211_640 }] } }));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/?${tripQuery({ drop: "" })}#book`);
+  const widget = page.locator("#book");
+  await widget.getByLabel("Drop location", { exact: true }).pressSequentially("Salem", { delay: 40 });
+  await widget.getByRole("option", { name: /Salem Junction/ }).click();
+  await expect(widget.getByLabel("Drop location", { exact: true })).toHaveValue("Salem Junction, Salem, Tamil Nadu");
+  expect(searches.length).toBeLessThanOrEqual(2);
+  await expect(page.getByText("Map data © OpenStreetMap contributors")).toHaveCount(0);
+  await widget.getByRole("button", { name: "Check fare", exact: true }).click();
+  const flow = page.locator("#booking-details");
+  await expect(flow.getByText("Approx. 212 km", { exact: true })).toBeVisible();
+  await flow.getByRole("radio", { name: "Sedan", exact: true }).click();
+  await expect(flow.getByText("Estimated fare ₹3,180")).toBeVisible();
 });
 
 test("validation and keyboard date/time dialogs work at 320px", async ({ page }) => {
@@ -231,8 +259,8 @@ test("metadata, structured data, contact links and security headers are consiste
   const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? "{}");
   expect(data.name).toBe(brand);
   const links = await page.locator("a[href]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")!));
-  for (const href of links.filter((value) => value.startsWith("tel:"))) expect(href).toBe("tel:9884744218");
-  for (const href of links.filter((value) => value.startsWith("https://wa.me"))) expect(new URL(href).pathname).toBe("/919884744218");
+  for (const href of links.filter((value) => value.startsWith("tel:"))) expect(href).toBe("tel:+917204994218");
+  for (const href of links.filter((value) => value.startsWith("https://wa.me"))) expect(new URL(href).pathname).toBe("/917204994218");
   for (const href of links.filter((value) => value.startsWith("#") || value.startsWith("/#"))) expect(await page.locator(new URL(href, page.url()).hash).count()).toBeGreaterThan(0);
   const sitemap = await request.get("/sitemap.xml");
   expect((await sitemap.text()).match(/<loc>/g)).toHaveLength(1);

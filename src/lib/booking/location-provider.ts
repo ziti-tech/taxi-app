@@ -1,2 +1,1 @@
-export type LocationSuggestion = { id: string; label: string };
-export interface LocationProvider { search(query: string): Promise<LocationSuggestion[]>; resolve(id: string): Promise<LocationSuggestion | null>; }
+export type LocationSuggestion = { id: string; label: string; detail?: string; point?: { lat: number; lon: number } };

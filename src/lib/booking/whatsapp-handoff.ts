@@ -26,7 +26,7 @@ export function createWhatsAppHandoff(draft: BookingDraft, businessNumber: strin
     ...(trip.tripType === "round-trip" && trip.returnDate && trip.returnTime ? [`Return: ${formatTripDateTime(trip.returnDate, trip.returnTime)} IST`] : []),
     `Passengers: ${trip.passengers}`,
     `Vehicle: ${vehicle.name}`,
-    `Fare: ${describeFare(estimateFare(trip, vehicle.id))}. ${fareExclusions}`,
+    `Fare: ${describeFare(estimateFare(trip, vehicle.id, draft.routeKm))}. ${fareExclusions}`,
     `Name: ${passenger.fullName}`,
     `Mobile: ${normalizeIndianMobile(passenger.mobile)}`,
     ...(passenger.email ? [`Email: ${passenger.email}`] : []),

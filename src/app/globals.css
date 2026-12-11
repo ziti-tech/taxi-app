@@ -21,7 +21,8 @@ html { scroll-behavior: smooth; scroll-padding-top: 6rem; scroll-padding-bottom:
 body { margin: 0; background: var(--warm-50); color: var(--text); }
 main, footer { max-width: 100%; overflow-x: clip; }
 a, button, input, select { -webkit-tap-highlight-color: transparent; }
-button, input, select { font: inherit; }
+/* In the base layer so Tailwind text-size utilities on buttons and inputs still apply. */
+@layer base { button, input, select, textarea { font: inherit; } }
 ::selection { background: rgba(244,180,26,.35); }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .container-site { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: 1rem; }

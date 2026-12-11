@@ -3,9 +3,9 @@ import { bookingVehicles } from "@/data/booking-vehicles";
 import { isValidDateString } from "./date-time";
 import { createTripSchema } from "@/schemas/booking";
 import type { BookingDraft, TripDetails, TripType } from "@/types/booking";
-export const emptyDraft: BookingDraft = { trip: null, vehicleId: null, passenger: null };
+export const emptyDraft: BookingDraft = { trip: null, vehicleId: null, passenger: null, routeKm: null };
 export function isVehicleEligible(vehicleId: string, passengers: number) { const vehicle = bookingVehicles.find((item) => item.id === vehicleId); return Boolean(vehicle && vehicle.availability !== "unavailable" && vehicle.passengers >= passengers); }
-export function updateDraftTrip(draft: BookingDraft, trip: TripDetails) { return { ...draft, trip, vehicleId: draft.vehicleId && isVehicleEligible(draft.vehicleId, trip.passengers) ? draft.vehicleId : null }; }
+export function updateDraftTrip(draft: BookingDraft, trip: TripDetails) { return { ...draft, trip, routeKm: null, vehicleId: draft.vehicleId && isVehicleEligible(draft.vehicleId, trip.passengers) ? draft.vehicleId : null }; }
 export function serializeDraft(draft: BookingDraft) { return JSON.stringify({ trip: draft.trip, vehicleId: draft.vehicleId }); }
 export function parseStoredDraft(value: string | null): BookingDraft { if (!value) return emptyDraft; try { const parsed: unknown = JSON.parse(value); if (!parsed || typeof parsed !== "object") return emptyDraft; const item = parsed as Record<string, unknown>; const tripResult = createTripSchema().safeParse(item.trip); const vehicleId = typeof item.vehicleId === "string" && bookingVehicles.some((vehicle) => vehicle.id === item.vehicleId) ? item.vehicleId : null; return { ...emptyDraft, trip: tripResult.success ? tripResult.data : null, vehicleId }; } catch { return emptyDraft; } }
 const tripTypes: TripType[] = ["one-way", "round-trip"];

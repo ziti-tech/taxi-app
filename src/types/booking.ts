@@ -8,5 +8,6 @@ export type FareEstimate =
   | { status: "rate-only"; ratePerKm: number; message: string }
   | { status: "vehicle-required"; message: string };
 export type Vehicle = { id: VehicleId; name: string; exampleModels: string; passengers: number; luggage: number; ac: boolean; availability: "request" | "unavailable" };
-export type BookingDraft = { trip: TripDetails | null; vehicleId: string | null; passenger: PassengerDetails | null };
+/** `routeKm` is the one-way road distance looked up for the current trip, or null until known. */
+export type BookingDraft = { trip: TripDetails | null; vehicleId: string | null; passenger: PassengerDetails | null; routeKm: number | null };
 export type BookingStep = "trip" | "ride" | "details" | "review" | "confirmation";
