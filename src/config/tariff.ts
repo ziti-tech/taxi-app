@@ -11,6 +11,9 @@ export const tariff: Record<VehicleId, Record<TripType, number>> = {
   crysta: { "one-way": 22, "round-trip": 20 },
 };
 
+/** Driver allowance (bata) added once to every trip, for every vehicle. */
+export const driverBata = 400;
+
 export const tripTypeLabels: Record<TripType, string> = { "one-way": "One way drop", "round-trip": "Round trip" };
 
 /** What the distance-based estimate does not include; the operator confirms these. */

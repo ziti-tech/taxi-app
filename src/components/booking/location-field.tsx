@@ -17,7 +17,7 @@ function merge(local: LocationSuggestion[], remote: LocationSuggestion[]) {
  * Pickup or drop input with suggestions: popular places instantly, then addresses and
  * landmarks from OpenStreetMap. Customers can always keep their own typed text.
  */
-export function LocationField({ label, value, onChange, error, placeholder, inputRef, allowCurrentLocation = false }: { label: string; value: string; onChange: (value: string) => void; error?: string; placeholder: string; inputRef?: Ref<HTMLInputElement>; allowCurrentLocation?: boolean }) {
+export function LocationField({ label, value, onChange, error, placeholder, inputRef, allowCurrentLocation = false, menuAlign = "left" }: { label: string; value: string; onChange: (value: string) => void; error?: string; placeholder: string; inputRef?: Ref<HTMLInputElement>; allowCurrentLocation?: boolean; menuAlign?: "left" | "right" }) {
   const id = useId();
   const listId = `${id}-listbox`;
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
@@ -90,16 +90,14 @@ export function LocationField({ label, value, onChange, error, placeholder, inpu
   const hint = error ? `${id}-error` : locateError ? `${id}-locate-error` : undefined;
 
   return <div className="relative min-w-0">
-    <div className="mb-1.5 flex items-center justify-between gap-2">
-      <label id={`${id}-label`} htmlFor={id} className="block whitespace-nowrap text-xs font-extrabold uppercase tracking-[.08em] text-muted">{label}</label>
-      {allowCurrentLocation && <button type="button" onClick={useCurrentLocation} disabled={locating} className="inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-xs font-extrabold text-navy-800 hover:bg-warm-50 disabled:opacity-60">{locating ? <LoaderCircle aria-hidden="true" className="animate-spin" size={14} /> : <LocateFixed aria-hidden="true" size={14} />}{locating ? "Locating…" : "Use my location"}</button>}
+    <p className="form-label"><label id={`${id}-label`} htmlFor={id}>{label}</label><span aria-hidden="true" className="req">*</span></p>
+    <div className="relative"><MapPin aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted" size={17} />
+      <input ref={inputRef} id={id} role="combobox" aria-labelledby={`${id}-label`} aria-expanded={visible} aria-controls={visible ? listId : undefined} aria-autocomplete="list" aria-activedescendant={visible && active >= 0 && suggestions[active] ? `${id}-option-${active}` : undefined} aria-invalid={Boolean(error)} aria-describedby={hint} value={value} onChange={(event) => { onChange(event.target.value); setOpen(true); search(event.target.value); }} onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setOpen(true); if (value.trim()) search(value); }} onBlur={() => { blurTimer.current = setTimeout(() => { setOpen(false); cancelSearch(); setLoading(false); }, 120); }} onKeyDown={onKeyDown} aria-required="true" className={cn("field", allowCurrentLocation && "pr-10", error && "field-error")} placeholder={placeholder} maxLength={120} autoComplete="off" />
+      {allowCurrentLocation && <button type="button" onClick={useCurrentLocation} disabled={locating} title="Use my current location" aria-label={locating ? "Finding your location" : "Use my current location"} className="absolute right-1 top-1/2 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-navy-800 hover:bg-warm-50 disabled:opacity-60">{locating ? <LoaderCircle aria-hidden="true" className="animate-spin" size={17} /> : <LocateFixed aria-hidden="true" size={17} />}</button>}
     </div>
-    <div className="relative"><MapPin aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-navy-800" size={18} />
-      <input ref={inputRef} id={id} role="combobox" aria-labelledby={`${id}-label`} aria-expanded={visible} aria-controls={visible ? listId : undefined} aria-autocomplete="list" aria-activedescendant={visible && active >= 0 && suggestions[active] ? `${id}-option-${active}` : undefined} aria-invalid={Boolean(error)} aria-describedby={hint} value={value} onChange={(event) => { onChange(event.target.value); setOpen(true); search(event.target.value); }} onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setOpen(true); if (value.trim()) search(value); }} onBlur={() => { blurTimer.current = setTimeout(() => { setOpen(false); cancelSearch(); setLoading(false); }, 120); }} onKeyDown={onKeyDown} className={cn("field", error && "field-error")} placeholder={placeholder} maxLength={120} autoComplete="off" />
-    </div>
-    {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs font-bold text-danger">{error}</p>}
-    {!error && locateError && <p id={`${id}-locate-error`} role="status" className="mt-1.5 text-xs font-bold text-danger">{locateError}</p>}
-    {visible && <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-line bg-white shadow-xl">
+    {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs font-bold text-danger">{error}</p>}
+    {!error && locateError && <p id={`${id}-locate-error`} role="status" className="mt-1 text-xs font-bold text-danger">{locateError}</p>}
+    {visible && <div className={cn("absolute top-full z-30 mt-2 w-[calc(200%+.75rem)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-white shadow-xl", menuAlign === "right" ? "right-0" : "left-0")}>
       <div id={listId} role="listbox" aria-label={`${label} suggestions`} className="max-h-72 overflow-y-auto p-1.5">
         {suggestions.map((suggestion, index) => <button id={`${id}-option-${index}`} role="option" aria-selected={active === index} tabIndex={-1} type="button" key={suggestion.id} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(suggestion)} className={cn("flex min-h-11 w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left", active === index ? "bg-[#fff2cc]" : "hover:bg-warm-50")}>
           <MapPin aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-amber-600" />

@@ -1,4 +1,4 @@
-import { fareExclusions, tariff } from "@/config/tariff";
+import { driverBata, fareExclusions, tariff } from "@/config/tariff";
 import { placeAliases, routeDistancesKm, type KnownPlace } from "@/data/development-locations";
 import type { FareEstimate, TripDetails, TripType, VehicleId } from "@/types/booking";
 
@@ -37,15 +37,16 @@ export function estimateFare(trip: Pick<TripDetails, "pickup" | "drop" | "tripTy
   if (!isTariffVehicle(vehicleId)) return { status: "vehicle-required", message: "Choose a vehicle to see its per-km rate." };
   const rate = ratePerKm(vehicleId, trip.tripType);
   const distanceKm = tripDistanceKm(trip, oneWayKm);
-  if (distanceKm === null) return { status: "rate-only", ratePerKm: rate, message: `Charged at ₹${rate}/km. The operator will confirm the distance for this route. ${fareExclusions}` };
-  return { status: "estimated", ratePerKm: rate, distanceKm, amount: { amount: distanceKm * rate, currency: "INR" }, message: `Approx. ${distanceKm} km by road × ₹${rate}/km. Final km confirmed by the operator. ${fareExclusions}` };
+  if (distanceKm === null) return { status: "rate-only", ratePerKm: rate, driverBata, message: `₹${rate}/km + ₹${driverBata} driver bata. The operator will confirm the distance for this route. ${fareExclusions}` };
+  const kmCharge = distanceKm * rate;
+  return { status: "estimated", ratePerKm: rate, distanceKm, kmCharge, driverBata, amount: { amount: kmCharge + driverBata, currency: "INR" }, message: `Approx. ${distanceKm} km by road × ₹${rate}/km + ₹${driverBata} driver bata. Final km confirmed by the operator. ${fareExclusions}` };
 }
 
 export function formatInr(amount: number) { return `₹${amount.toLocaleString("en-IN")}`; }
 
 /** One-line fare text for summaries and the WhatsApp message. */
 export function describeFare(fare: FareEstimate) {
-  if (fare.status === "estimated") return `${formatInr(fare.amount.amount)} estimated (approx. ${fare.distanceKm} km × ₹${fare.ratePerKm}/km)`;
-  if (fare.status === "rate-only") return `₹${fare.ratePerKm}/km, distance to be confirmed`;
+  if (fare.status === "estimated") return `${formatInr(fare.amount.amount)} estimated (approx. ${fare.distanceKm} km × ₹${fare.ratePerKm}/km = ${formatInr(fare.kmCharge)} + driver bata ${formatInr(fare.driverBata)})`;
+  if (fare.status === "rate-only") return `₹${fare.ratePerKm}/km + driver bata ${formatInr(fare.driverBata)}, distance to be confirmed`;
   return "To be confirmed";
 }

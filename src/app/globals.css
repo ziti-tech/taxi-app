@@ -71,7 +71,9 @@ a, button, input, select { -webkit-tap-highlight-color: transparent; }
 .btn-secondary { border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: white; }
 .btn-navy { background: var(--navy-900); color: white; }
 .btn-navy:hover { background: var(--navy-800); }
-.field { width: 100%; min-width: 0; max-width: 100%; min-height: 3.25rem; border: 1px solid var(--border); border-radius: .75rem; background: white; padding: .7rem .85rem .7rem 2.65rem; color: var(--text); font-size: 1rem; transition: border-color .2s ease,box-shadow .2s ease; }
+.form-label { display: block; margin-bottom: .375rem; font-size: .8125rem; line-height: 1.25rem; font-weight: 700; color: var(--navy-950); white-space: nowrap; }
+.form-label .req { margin-left: .125rem; color: var(--danger); }
+.field { width: 100%; min-width: 0; max-width: 100%; min-height: 2.875rem; border: 1px solid var(--border); border-radius: .625rem; background: white; padding: .55rem .75rem .55rem 2.35rem; color: var(--text); font-size: 1rem; transition: border-color .2s ease,box-shadow .2s ease; }
 .field:hover { border-color: #b8c3ce; }
 .field:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(37,99,235,.12); outline: none; }
 .field-error { border-color: var(--danger); }

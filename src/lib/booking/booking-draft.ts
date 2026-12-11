@@ -1,15 +1,45 @@
 import { bookingConfig } from "@/config/booking";
 import { bookingVehicles } from "@/data/booking-vehicles";
 import { isValidDateString } from "./date-time";
-import { createTripSchema } from "@/schemas/booking";
-import type { BookingDraft, TripDetails, TripType } from "@/types/booking";
-export const emptyDraft: BookingDraft = { trip: null, vehicleId: null, passenger: null, routeKm: null };
-export function isVehicleEligible(vehicleId: string, passengers: number) { const vehicle = bookingVehicles.find((item) => item.id === vehicleId); return Boolean(vehicle && vehicle.availability !== "unavailable" && vehicle.passengers >= passengers); }
-export function updateDraftTrip(draft: BookingDraft, trip: TripDetails) { return { ...draft, trip, routeKm: null, vehicleId: draft.vehicleId && isVehicleEligible(draft.vehicleId, trip.passengers) ? draft.vehicleId : null }; }
-export function serializeDraft(draft: BookingDraft) { return JSON.stringify({ trip: draft.trip, vehicleId: draft.vehicleId }); }
-export function parseStoredDraft(value: string | null): BookingDraft { if (!value) return emptyDraft; try { const parsed: unknown = JSON.parse(value); if (!parsed || typeof parsed !== "object") return emptyDraft; const item = parsed as Record<string, unknown>; const tripResult = createTripSchema().safeParse(item.trip); const vehicleId = typeof item.vehicleId === "string" && bookingVehicles.some((vehicle) => vehicle.id === item.vehicleId) ? item.vehicleId : null; return { ...emptyDraft, trip: tripResult.success ? tripResult.data : null, vehicleId }; } catch { return emptyDraft; } }
+import type { TripDetails, TripType } from "@/types/booking";
+
 const tripTypes: TripType[] = ["one-way", "round-trip"];
-export function parseTripSearchParams(params: URLSearchParams, now = new Date()): TripDetails | null { const passengers = Number(params.get("passengers") ?? "1"); const candidate = { tripType: tripTypes.includes(params.get("tripType") as TripType) ? params.get("tripType") : "one-way", pickup: params.get("pickup") ?? "", drop: params.get("drop") ?? "", date: params.get("date") ?? "", time: params.get("time") ?? "", returnDate: params.get("returnDate") || undefined, returnTime: params.get("returnTime") || undefined, passengers }; const result = createTripSchema(now).safeParse(candidate); return result.success ? result.data : null; }
-export function parseTripPrefill(params: URLSearchParams): Partial<TripDetails> { const prefill: Partial<TripDetails> = {}; const tripType = params.get("tripType"); if (tripTypes.includes(tripType as TripType)) prefill.tripType = tripType as TripType; const pickup = params.get("pickup")?.trim(); const drop = params.get("drop")?.trim(); if (pickup !== undefined && pickup !== null && pickup.length <= 120) prefill.pickup = pickup; if (drop !== undefined && drop !== null && drop.length <= 120) prefill.drop = drop; const date = params.get("date"); const time = params.get("time"); const returnDate = params.get("returnDate"); const returnTime = params.get("returnTime"); if (date !== null) prefill.date = isValidDateString(date) ? date : ""; if (time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) prefill.time = time; if (returnDate !== null) prefill.returnDate = isValidDateString(returnDate) ? returnDate : ""; if (returnTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(returnTime)) prefill.returnTime = returnTime; const passengers = Number(params.get("passengers")); if (Number.isInteger(passengers) && passengers >= bookingConfig.minPassengers && passengers <= bookingConfig.maxPassengers) prefill.passengers = passengers; return prefill; }
-export function parsePreferredVehicle(params: URLSearchParams) { const id = params.get("vehicle"); return id && bookingVehicles.some((vehicle) => vehicle.id === id) ? id : null; }
-export function saveDraft(draft: BookingDraft) { try { sessionStorage.setItem(bookingConfig.storageKey, serializeDraft(draft)); } catch { /* Booking remains usable when storage is unavailable. */ } }
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function isKnownVehicle(id: string | null | undefined) { return Boolean(id && bookingVehicles.some((vehicle) => vehicle.id === id && vehicle.availability !== "unavailable")); }
+
+/** Trip fields saved for this browser tab so the form survives a reload. Contact details are not stored. */
+export type StoredTrip = Partial<TripDetails>;
+
+export function parseStoredTrip(value: string | null): StoredTrip {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object") return {};
+    const trip = (parsed as { trip?: unknown }).trip;
+    return trip && typeof trip === "object" ? cleanTrip(trip as Record<string, unknown>) : {};
+  } catch { return {}; }
+}
+
+function cleanTrip(source: Record<string, unknown>): StoredTrip {
+  const text = (key: string) => typeof source[key] === "string" ? (source[key] as string) : null;
+  const trip: StoredTrip = {};
+  const tripType = text("tripType");
+  if (tripTypes.includes(tripType as TripType)) trip.tripType = tripType as TripType;
+  for (const key of ["pickup", "drop"] as const) { const value = text(key)?.trim(); if (value !== undefined && value !== null && value.length <= 120) trip[key] = value; }
+  for (const key of ["date", "returnDate"] as const) { const value = text(key); if (value !== null) trip[key] = isValidDateString(value) ? value : ""; }
+  for (const key of ["time", "returnTime"] as const) { const value = text(key); if (value && timePattern.test(value)) trip[key] = value; }
+  return trip;
+}
+
+/** Trip fields from a link such as /?pickup=Villupuram&drop=Chennai. Unknown or invalid values are ignored. */
+export function parseTripPrefill(params: URLSearchParams): StoredTrip {
+  const source: Record<string, unknown> = {};
+  for (const key of ["tripType", "pickup", "drop", "date", "time", "returnDate", "returnTime"]) { const value = params.get(key); if (value !== null) source[key] = value; }
+  return cleanTrip(source);
+}
+
+export function parsePreferredVehicle(params: URLSearchParams) { const id = params.get("vehicle"); return isKnownVehicle(id) ? id : null; }
+
+export function saveTrip(trip: StoredTrip) { try { sessionStorage.setItem(bookingConfig.storageKey, JSON.stringify({ trip })); } catch { /* Booking remains usable when storage is unavailable. */ } }
+export function loadTrip(): StoredTrip { try { return parseStoredTrip(sessionStorage.getItem(bookingConfig.storageKey)); } catch { return {}; } }

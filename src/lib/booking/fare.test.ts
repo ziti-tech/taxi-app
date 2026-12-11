@@ -3,7 +3,7 @@ import { tariff } from "@/config/tariff";
 import type { TripDetails } from "@/types/booking";
 import { describeFare, estimateFare, matchKnownPlace, routeDistanceKm, tripDistanceKm } from "./fare";
 
-const oneWay: TripDetails = { tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: "2026-08-21", time: "08:30", passengers: 2 };
+const oneWay: TripDetails = { tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: "2026-08-21", time: "08:30" };
 const roundTrip: TripDetails = { ...oneWay, tripType: "round-trip", returnDate: "2026-08-22", returnTime: "18:00" };
 
 describe("per-km tariff", () => {
@@ -16,10 +16,10 @@ describe("per-km tariff", () => {
   });
 
   it.each([
-    ["sedan", "one-way", 165 * 15], ["sedan", "round-trip", 330 * 14],
-    ["suv", "one-way", 165 * 20], ["suv", "round-trip", 330 * 19],
-    ["crysta", "one-way", 165 * 22], ["crysta", "round-trip", 330 * 20],
-  ] as const)("prices %s %s from distance × rate", (vehicle, tripType, expected) => {
+    ["sedan", "one-way", 165 * 15 + 400], ["sedan", "round-trip", 330 * 14 + 400],
+    ["suv", "one-way", 165 * 20 + 400], ["suv", "round-trip", 330 * 19 + 400],
+    ["crysta", "one-way", 165 * 22 + 400], ["crysta", "round-trip", 330 * 20 + 400],
+  ] as const)("prices %s %s as distance × rate + driver bata", (vehicle, tripType, expected) => {
     const fare = estimateFare(tripType === "one-way" ? oneWay : roundTrip, vehicle);
     expect(fare.status).toBe("estimated");
     if (fare.status === "estimated") expect(fare.amount.amount).toBe(expected);
@@ -32,14 +32,14 @@ describe("per-km tariff", () => {
 
   it("prefers a live road distance over the built-in table", () => {
     const fare = estimateFare({ ...oneWay, drop: "Salem" }, "sedan", 212);
-    expect(fare).toMatchObject({ status: "estimated", distanceKm: 212, amount: { amount: 212 * 15 } });
+    expect(fare).toMatchObject({ status: "estimated", distanceKm: 212, amount: { amount: 212 * 15 + 400 }, kmCharge: 212 * 15, driverBata: 400 });
     expect(tripDistanceKm(roundTrip, 170)).toBe(340);
   });
 
   it("shows the per-km rate when the distance is unknown", () => {
     const fare = estimateFare({ ...oneWay, drop: "Salem" }, "suv");
     expect(fare).toMatchObject({ status: "rate-only", ratePerKm: 20 });
-    expect(describeFare(fare)).toBe("₹20/km, distance to be confirmed");
+    expect(describeFare(fare)).toBe("₹20/km + driver bata ₹400, distance to be confirmed");
   });
 
   it("asks for a vehicle before quoting", () => {

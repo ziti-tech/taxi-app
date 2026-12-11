@@ -9,15 +9,22 @@ function futureDate(days = 3) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + days * 86_400_000));
 }
 function tripQuery(extra: Record<string, string> = {}) {
-  return new URLSearchParams({ tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: futureDate(), time: "08:30", passengers: "2", ...extra }).toString();
+  return new URLSearchParams({ tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: futureDate(), time: "08:30", ...extra }).toString();
 }
-async function openRides(page: Page, extra: Record<string, string> = {}) {
+async function fillContact(page: Page) {
+  const widget = page.locator("#book");
+  await widget.getByLabel("Mobile number", { exact: true }).fill("9876543210");
+  await widget.getByLabel("Full name", { exact: true }).fill("Audit Test Passenger");
+}
+async function openEstimate(page: Page, extra: Record<string, string> = {}) {
   await page.goto(`/?${tripQuery(extra)}#book`);
   const widget = page.locator("#book");
   await expect(widget.getByLabel("Drop location", { exact: true })).toHaveValue(extra.drop ?? "Chennai");
-  await widget.getByRole("button", { name: "Check fare", exact: true }).click();
-  await expect(page.locator("#booking-details").getByRole("heading", { name: "Choose your ride", exact: true })).toBeVisible();
+  await fillContact(page);
+  await widget.getByRole("button", { name: "Get Estimate", exact: true }).click();
+  await expect(page.locator("#booking-details").getByRole("heading", { name: "Choose your cab", exact: true })).toBeVisible();
 }
+const cab = (page: Page, name: string) => page.locator("#booking-details article").filter({ has: page.getByRole("heading", { name, exact: true }) });
 // Map services are blocked by default so tests use the built-in distance table and never depend on outside servers.
 test.beforeEach(async ({ page }) => {
   await page.route(/photon\.komoot\.io|router\.project-osrm\.org/, (route) => route.abort());
@@ -74,7 +81,7 @@ test("mobile navigation traps focus, closes on Escape/resize and preserves the c
   await expect.poll(() => page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
 });
 
-test("route/fleet selection and the full enquiry stay in one document without sending a message", async ({ page }) => {
+test("route/fleet selection and booking stay in one document and hand off to WhatsApp without sending", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -85,25 +92,24 @@ test("route/fleet selection and the full enquiry stay in one document without se
   await page.getByRole("link", { name: "Select Innova Crysta", exact: true }).click();
   const widget = page.locator("#book");
   await expect(widget.getByLabel("Drop location", { exact: true })).toHaveValue("Chennai");
-  await widget.getByRole("button", { name: "Check fare", exact: true }).click();
+  await fillContact(page);
+  await widget.getByRole("button", { name: "Get Estimate", exact: true }).click();
   const flow = page.locator("#booking-details");
-  await expect(flow.getByRole("radio", { name: /Innova Crysta/ })).toHaveAttribute("aria-checked", "true");
-  await flow.getByRole("button", { name: "Continue to details", exact: true }).click();
-  await flow.getByLabel("Full name", { exact: true }).fill("Audit Test Passenger");
-  await flow.getByLabel("Mobile number", { exact: true }).fill("9876543210");
-  await flow.getByLabel("Pickup note (optional)", { exact: true }).fill("Near the station entrance");
-  await flow.getByRole("button", { name: "Review booking", exact: true }).click();
+  await expect(cab(page, "Innova Crysta").getByText("Your pick")).toBeVisible();
+  await expect(cab(page, "Innova Crysta").getByText("₹4,030")).toBeVisible();
   await noAxeViolations(page);
-  await flow.getByRole("button", { name: "Continue to WhatsApp", exact: true }).click();
+  await cab(page, "Innova Crysta").getByRole("button", { name: "Book Innova Crysta", exact: true }).click();
   await expect(flow.getByRole("heading", { name: "Your WhatsApp enquiry is ready", exact: true })).toBeVisible();
   const href = await flow.getByRole("link", { name: "Open WhatsApp to send enquiry", exact: true }).getAttribute("href");
   const handoff = new URL(href!);
   expect(handoff.origin).toBe("https://wa.me");
   expect(handoff.pathname).toBe("/917204994218");
-  expect(handoff.searchParams.get("text")).toContain("Audit Test Passenger");
-  expect(handoff.searchParams.get("text")).toContain("Innova Crysta");
-  expect(handoff.searchParams.get("text")).toContain("Chennai");
-  expect(handoff.searchParams.get("text")).toContain("Fare: ₹3,630 estimated (approx. 165 km × ₹22/km)");
+  const text = handoff.searchParams.get("text")!;
+  expect(text).toContain("Name: Audit Test Passenger");
+  expect(text).toContain("Mobile: +919876543210");
+  expect(text).toContain("Vehicle: Innova Crysta");
+  expect(text).toContain("Fare: ₹4,030 estimated (approx. 165 km × ₹22/km = ₹3,630 + driver bata ₹400)");
+  expect(text).toContain("Toll, parking and permit charges are extra.");
   expect(await page.evaluate(() => (window as Window & { auditHandoff?: string }).auditHandoff)).toBe(href);
   await expect(flow.getByText(/enquiry has not been sent by this website/)).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
@@ -112,56 +118,48 @@ test("route/fleet selection and the full enquiry stay in one document without se
   await noAxeViolations(page);
 });
 
-test("trip edits, capacity checks and draft restoration retain the latest journey", async ({ page }) => {
+test("editing a trip keeps the form values and a reload restores the trip but not contact details", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openRides(page, { vehicle: "sedan" });
-  const flow = page.locator("#booking-details");
-  await flow.getByRole("button", { name: "Back", exact: true }).click();
-  await flow.getByLabel("Drop location", { exact: true }).fill("Madurai");
-  await flow.getByLabel("Passengers", { exact: true }).selectOption("7");
-  await flow.getByRole("button", { name: "Continue to rides", exact: true }).click();
-  await expect(flow.getByRole("radio", { name: /^Sedan/ })).toBeDisabled();
-  await expect(flow.getByRole("button", { name: "Continue to details", exact: true })).toBeDisabled();
-  await expect(flow.getByRole("radio", { name: "SUV", exact: true })).toBeDisabled();
-  await flow.getByRole("radio", { name: "Innova Crysta", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹6,424")).toBeVisible();
-  await flow.getByRole("button", { name: "Back to trip form", exact: true }).first().click();
-  await expect(page.locator("#book").getByLabel("Drop location", { exact: true })).toHaveValue("Madurai");
+  await openEstimate(page);
+  await page.locator("#booking-details").getByRole("button", { name: "Edit trip", exact: true }).click();
+  const widget = page.locator("#book");
+  await expect(widget.getByLabel("Full name", { exact: true })).toHaveValue("Audit Test Passenger");
+  await widget.getByLabel("Drop location", { exact: true }).fill("Madurai");
+  await widget.getByRole("button", { name: "Get Estimate", exact: true }).click();
+  await expect(cab(page, "Sedan").getByText("₹4,780")).toBeVisible();
   await page.evaluate(() => window.history.replaceState(null, "", "/"));
   await page.reload();
-  const widget = page.locator("#book");
   await expect(widget.getByLabel("Drop location", { exact: true })).toHaveValue("Madurai");
-  await expect(widget.getByLabel("Passengers", { exact: true })).toHaveValue("7");
-  await widget.getByRole("button", { name: "Check fare", exact: true }).click();
-  await expect(flow.getByRole("radio", { name: "Innova Crysta", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(widget.getByLabel("Full name", { exact: true })).toHaveValue("");
 });
 
-test("fleet and ride step show the per-km tariff and update the estimate per vehicle and trip type", async ({ page }) => {
+test("tariff cards and the estimate show per-km rates plus driver bata for one way and round trips", async ({ page }) => {
   await page.goto("/");
   const fleet = page.locator("#fleet");
-  await expect(fleet.getByText("Toll, parking and permit extra.", { exact: false })).toBeVisible();
+  await expect(fleet.getByText("₹400 driver bata per trip", { exact: false })).toBeVisible();
   for (const [name, oneWay, roundTrip] of [["Sedan", "₹15/km", "₹14/km"], ["SUV", "₹20/km", "₹19/km"], ["Innova Crysta", "₹22/km", "₹20/km"]]) {
     const card = fleet.locator("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
     await expect(card.locator("dd").nth(0)).toHaveText(oneWay);
     await expect(card.locator("dd").nth(1)).toHaveText(roundTrip);
+    await expect(card.getByText("+ ₹400 driver bata")).toBeVisible();
   }
-  await openRides(page);
+  await openEstimate(page);
   const flow = page.locator("#booking-details");
   await expect(flow.getByText("Approx. 165 km", { exact: true })).toBeVisible();
-  await flow.getByRole("radio", { name: "Sedan", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹2,475")).toBeVisible();
-  await flow.getByRole("radio", { name: "SUV", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹3,300")).toBeVisible();
-  await flow.getByRole("button", { name: "Back", exact: true }).click();
-  await flow.locator("label").filter({ hasText: "Round trip" }).click();
-  await flow.locator('[data-picker-label="Return date"]').click();
+  await expect(cab(page, "Sedan").getByText("₹2,875")).toBeVisible();
+  await expect(cab(page, "Sedan").getByText("165 km × ₹15/km = ₹2,475")).toBeVisible();
+  await expect(cab(page, "SUV").getByText("₹3,700")).toBeVisible();
+  await flow.getByRole("button", { name: "Edit trip", exact: true }).click();
+  const widget = page.locator("#book");
+  await widget.locator("label").filter({ hasText: "Round Trip" }).click();
+  await widget.locator('[data-picker-label="Return date"]').click();
   await page.getByRole("dialog", { name: "Choose return date" }).getByLabel("Next month", { exact: true }).click();
   await page.getByRole("dialog", { name: "Choose return date" }).locator("button[data-date]:not(:disabled)").nth(10).click();
-  await flow.locator('[data-picker-label="Return time"]').click();
+  await widget.locator('[data-picker-label="Return time"]').click();
   await page.getByRole("dialog", { name: "Choose return time" }).getByRole("button", { name: /^6:00\s*pm$/i }).click();
-  await flow.getByRole("button", { name: "Continue to rides", exact: true }).click();
+  await widget.getByRole("button", { name: "Get Estimate", exact: true }).click();
   await expect(flow.getByText("Approx. 330 km (both ways)", { exact: true })).toBeVisible();
-  await expect(flow.getByText("Estimated fare ₹6,270")).toBeVisible();
+  await expect(cab(page, "SUV").getByText("₹6,670")).toBeVisible();
 });
 
 test("OpenStreetMap suggestions fill the drop location and live road distance prices the trip", async ({ page }) => {
@@ -179,21 +177,24 @@ test("OpenStreetMap suggestions fill the drop location and live road distance pr
   await widget.getByRole("option", { name: /Salem Junction/ }).click();
   await expect(widget.getByLabel("Drop location", { exact: true })).toHaveValue("Salem Junction, Salem, Tamil Nadu");
   expect(searches.length).toBeLessThanOrEqual(2);
-  await expect(page.getByText("Map data © OpenStreetMap contributors")).toHaveCount(0);
-  await widget.getByRole("button", { name: "Check fare", exact: true }).click();
-  const flow = page.locator("#booking-details");
-  await expect(flow.getByText("Approx. 212 km", { exact: true })).toBeVisible();
-  await flow.getByRole("radio", { name: "Sedan", exact: true }).click();
-  await expect(flow.getByText("Estimated fare ₹3,180")).toBeVisible();
+  await fillContact(page);
+  await widget.getByRole("button", { name: "Get Estimate", exact: true }).click();
+  await expect(page.locator("#booking-details").getByText("Approx. 212 km", { exact: true })).toBeVisible();
+  await expect(cab(page, "Sedan").getByText("₹3,580")).toBeVisible();
 });
 
-test("validation and keyboard date/time dialogs work at 320px", async ({ page }) => {
+test("validation, two-column layout and keyboard date/time dialogs work at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto("/");
   const widget = page.locator("#book");
-  await widget.getByRole("button", { name: "Check fare", exact: true }).click();
-  await expect(widget.getByText("Enter a pickup location", { exact: true })).toBeVisible();
+  await widget.getByRole("button", { name: "Get Estimate", exact: true }).click();
+  for (const message of ["Enter a pickup location", "Enter a drop location", "Choose a pickup date", "Choose a pickup time", "Enter a valid 10-digit mobile number", "Enter your full name"]) {
+    await expect(widget.getByText(message, { exact: true })).toBeVisible();
+  }
   await expect(widget.getByLabel("Pickup location", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  const pickupBox = await widget.getByLabel("Pickup location", { exact: true }).boundingBox();
+  const dropBox = await widget.getByLabel("Drop location", { exact: true }).boundingBox();
+  expect(Math.abs(pickupBox!.y - dropBox!.y)).toBeLessThan(2);
   const dateTrigger = widget.locator('[data-picker-label="Pickup date"]');
   await dateTrigger.click();
   const dateDialog = page.getByRole("dialog", { name: "Choose pickup date", exact: true });
@@ -221,6 +222,8 @@ test("the homepage loads no video on mobile or desktop and shows the logo", asyn
     await expect(page.locator("video")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Play taxi video" })).toHaveCount(0);
     await expect(page.locator("header").getByRole("img", { name: "namma oneway drop taxi home" })).toBeVisible();
+    await expect(page.locator("#home").getByRole("link", { name: /call now/i })).toHaveCount(0);
+    await expect(page.locator("#home").getByRole("button", { name: /swipe to call/i })).toBeVisible();
   }
   expect(videos).toEqual([]);
   await expect(page.locator("h1")).toHaveCSS("opacity", "1");

@@ -10,10 +10,10 @@ const timeOptions = Array.from({ length: 96 }, (_, index) => `${String(Math.floo
 function toIsoDate(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
 function parseDate(value: string) { if (!isValidDateString(value)) return null; const [year, month, day] = value.split("-").map(Number); return new Date(year, month - 1, day); }
 function serviceToday() { const parts = new Intl.DateTimeFormat("en-CA", { timeZone: bookingConfig.timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()); const part = (type: string) => Number(parts.find((item) => item.type === type)?.value); return new Date(part("year"), part("month") - 1, part("day")); }
-function formatDate(value: string) { const date = parseDate(value); return date ? new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(date) : "Choose date"; }
-function formatTime(value: string) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return "Choose time"; const [hours, minutes] = value.split(":").map(Number); return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(2000, 0, 1, hours, minutes)); }
+function formatDate(value: string) { const date = parseDate(value); return date ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(date) : "Select date"; }
+function formatTime(value: string) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return "Select time"; const [hours, minutes] = value.split(":").map(Number); return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(2000, 0, 1, hours, minutes)); }
 
-export function DateTimePickerField({ mode, label, value, onChange, error, inputRef }: { mode: "date" | "time"; label: string; value: string; onChange: (value: string) => void; error?: string; inputRef?: Ref<HTMLButtonElement> }) {
+export function DateTimePickerField({ mode, label, value, onChange, error, inputRef, required = true }: { mode: "date" | "time"; label: string; value: string; onChange: (value: string) => void; error?: string; inputRef?: Ref<HTMLButtonElement>; required?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const selectedDate = parseDate(value);
@@ -78,10 +78,9 @@ export function DateTimePickerField({ mode, label, value, onChange, error, input
   const today = toIsoDate(todayDate);
   const tomorrow = new Date(todayDate); tomorrow.setDate(tomorrow.getDate() + 1);
   return <div className="relative min-w-0">
-    <span id={`${id}-label`} className="mb-1.5 block text-xs font-extrabold uppercase tracking-[.08em] text-muted">{label}</span>
-    <button ref={triggerRef} type="button" data-picker-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls={`${id}-dialog`} aria-labelledby={`${id}-label ${id}-value`} data-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} onClick={openPicker} className={cn("flex min-h-[52px] w-full min-w-0 items-center gap-3 rounded-xl border bg-white px-3.5 text-left transition-colors", error ? "border-danger" : open ? "border-navy-900 ring-3 ring-amber-500/30" : "border-line hover:border-navy-800")}>
-      <Icon aria-hidden="true" className="shrink-0 text-navy-800" size={18} /><span id={`${id}-value`} className={cn("min-w-0 flex-1 truncate text-base font-bold", value ? "text-ink" : "text-muted")}>{mode === "date" ? formatDate(value) : formatTime(value)}</span><ChevronRight aria-hidden="true" className="shrink-0 text-muted" size={17} />
-    </button>
+    <p className="form-label"><span id={`${id}-label`}>{label}</span>{required && <span aria-hidden="true" className="req">*</span>}</p>
+    <button ref={triggerRef} type="button" data-picker-label={label} aria-haspopup="dialog" aria-expanded={open} aria-controls={`${id}-dialog`} aria-labelledby={`${id}-label ${id}-value`} data-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} onClick={openPicker} className={cn("flex min-h-[2.875rem] w-full min-w-0 items-center gap-2 rounded-[.625rem] border bg-white px-3 text-left transition-colors", error ? "border-danger" : open ? "border-navy-900 ring-3 ring-amber-500/30" : "border-line hover:border-navy-800")}>
+      <Icon aria-hidden="true" className="shrink-0 text-muted" size={17} /><span id={`${id}-value`} className={cn("min-w-0 flex-1 truncate text-base", value ? "font-semibold text-ink" : "text-muted")}>{mode === "date" ? formatDate(value) : formatTime(value)}</span></button>
     {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs font-bold text-danger">{error}</p>}
     {open && <dialog id={`${id}-dialog`} ref={dialogRef} aria-label={`Choose ${label.toLowerCase()}`} onCancel={closePicker} onClose={() => { setOpen(false); triggerRef.current?.focus({ preventScroll: true }); }} onClick={(event) => {
       if (event.target !== event.currentTarget) return;

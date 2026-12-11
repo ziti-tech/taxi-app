@@ -3,13 +3,12 @@ import { createTripSchema } from "@/schemas/booking";
 import type { BookingDraft } from "@/types/booking";
 import { createWhatsAppHandoff } from "./whatsapp-handoff";
 import { isValidDateString } from "./date-time";
-import { parseTripPrefill } from "./booking-draft";
 
 const now = new Date("2026-08-20T00:00:00Z");
 const draft: BookingDraft = {
-  trip: { tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: "2026-08-21", time: "08:30", passengers: 2 },
+  trip: { tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: "2026-08-21", time: "08:30" },
   vehicleId: "sedan", routeKm: null,
-  passenger: { fullName: "Test Passenger", mobile: "9876543210", pickupNote: "Gate A & B? Follow #2" },
+  passenger: { fullName: "Test Passenger", mobile: "9876543210", email: "a+b@example.com" },
 };
 describe("validated user-controlled WhatsApp handoff", () => {
   it("prepares the existing business number and encoded journey without claiming receipt", () => {
@@ -18,11 +17,11 @@ describe("validated user-controlled WhatsApp handoff", () => {
     expect(url.origin).toBe("https://wa.me");
     expect(url.pathname).toBe("/917204994218");
     expect([...url.searchParams.keys()]).toEqual(["text"]);
-    expect(url.searchParams.get("text")).toContain("Gate A & B? Follow #2");
+    expect(url.searchParams.get("text")).toContain("Email: a+b@example.com");
     expect(result.message).toContain("Mobile: +919876543210");
     expect(result.message).toContain("not a confirmed booking");
     expect(result.status).toBe("ready-to-send");
-    expect(result.message).toContain("Fare: ₹2,475 estimated (approx. 165 km × ₹15/km). Toll, parking and permit charges are extra.");
+    expect(result.message).toContain("Fare: ₹2,875 estimated (approx. 165 km × ₹15/km = ₹2,475 + driver bata ₹400). Toll, parking and permit charges are extra.");
   });
   it("includes the return only for round trips", () => {
     const trip = { ...draft.trip!, returnDate: "2026-08-22", returnTime: "18:30" };
@@ -32,7 +31,7 @@ describe("validated user-controlled WhatsApp handoff", () => {
   it("rejects incomplete, stale and undersized-vehicle requests", () => {
     expect(() => createWhatsAppHandoff({ ...draft, passenger: null }, "917204994218", now)).toThrow();
     expect(() => createWhatsAppHandoff(draft, "917204994218", new Date("2026-08-22T00:00:00Z"))).toThrow();
-    expect(() => createWhatsAppHandoff({ ...draft, trip: { ...draft.trip!, passengers: 7 } }, "917204994218", now)).toThrow("suitable vehicle");
+    expect(() => createWhatsAppHandoff({ ...draft, vehicleId: "innova" }, "917204994218", now)).toThrow("Choose a vehicle");
     expect(() => createWhatsAppHandoff(draft, "", now)).toThrow("WhatsApp booking is unavailable");
   });
 });
@@ -48,8 +47,5 @@ describe("strict calendar validation", () => {
   it("rejects impossible round-trip return dates and overlong locations", () => {
     expect(createTripSchema(now).safeParse({ ...draft.trip, tripType: "round-trip", returnDate: "2026-08-32", returnTime: "09:00" }).success).toBe(false);
     expect(createTripSchema(now).safeParse({ ...draft.trip, pickup: "x".repeat(121) }).success).toBe(false);
-  });
-  it("retains intentional empty URL fields as overrides rather than silently restoring a saved value", () => {
-    expect(parseTripPrefill(new URLSearchParams("pickup=&drop=Chennai"))).toEqual({ pickup: "", drop: "Chennai" });
   });
 });

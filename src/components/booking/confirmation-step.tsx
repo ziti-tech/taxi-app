@@ -15,8 +15,8 @@ export function ConfirmationStep({ draft, result, onNewBooking, onEdit }: { draf
     <p className="mt-3 text-xs leading-5 text-muted">If WhatsApp did not open, use the button above or call us.</p>
     <div className="mx-auto mt-6 max-w-md text-left"><BookingSummary draft={draft} /></div>
     <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-      <button type="button" onClick={onEdit} className="btn border border-line bg-white text-navy-900">Edit enquiry</button>
-      <button type="button" onClick={onNewBooking} className="btn border border-line bg-white text-navy-900">Back to trip form</button>
+      <button type="button" onClick={onEdit} className="btn border border-line bg-white text-navy-900">Choose another cab</button>
+      <button type="button" onClick={onNewBooking} className="btn border border-line bg-white text-navy-900">Edit trip</button>
       <a href={phoneHref} className="btn border border-line bg-white text-navy-900"><Phone aria-hidden="true" size={18} />Call</a>
     </div>
   </section>;
