@@ -39,7 +39,18 @@ describe("per-km tariff", () => {
   it("shows the per-km rate when the distance is unknown", () => {
     const fare = estimateFare({ ...oneWay, drop: "Salem" }, "suv");
     expect(fare).toMatchObject({ status: "rate-only", ratePerKm: 20 });
-    expect(describeFare(fare)).toBe("₹20/km + driver bata ₹400, distance to be confirmed");
+    expect(describeFare(fare)).toBe("₹20/km (minimum 130 km) + driver bata ₹400, distance to be confirmed");
+  });
+
+  it("charges at least 130 km one way and 250 km round trip", () => {
+    const short = estimateFare({ ...oneWay, drop: "Pondicherry" }, "sedan");
+    expect(short).toMatchObject({ status: "estimated", distanceKm: 45, billedKm: 130, kmCharge: 130 * 15, amount: { amount: 130 * 15 + 400 } });
+    expect(describeFare(short)).toBe("₹2,350 estimated (minimum 130 km (approx. 45 km) × ₹15/km = ₹1,950 + driver bata ₹400)");
+    const shortRound = estimateFare({ ...roundTrip, drop: "Pondicherry" }, "suv");
+    expect(shortRound).toMatchObject({ distanceKm: 90, billedKm: 250, amount: { amount: 250 * 19 + 400 } });
+    expect(estimateFare(oneWay, "sedan", 130)).toMatchObject({ distanceKm: 130, billedKm: 130 });
+    expect(estimateFare(roundTrip, "sedan", 125)).toMatchObject({ distanceKm: 250, billedKm: 250 });
+    expect(estimateFare(roundTrip, "crysta", 130)).toMatchObject({ distanceKm: 260, billedKm: 260 });
   });
 
   it("asks for a vehicle before quoting", () => {

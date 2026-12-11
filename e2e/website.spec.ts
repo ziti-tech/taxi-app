@@ -88,6 +88,8 @@ test("route/fleet selection and booking stay in one document and hand off to Wha
     window.open = (url?: string | URL) => { (window as Window & { auditHandoff?: string }).auditHandoff = String(url); return null; };
   });
   await page.goto(`/?${tripQuery()}`);
+  // The form fills from the link only once the page is interactive; clicking earlier would just scroll.
+  await expect(page.locator("#book").getByLabel("Drop location", { exact: true })).toHaveValue("Chennai");
   await page.locator("#routes article").first().getByRole("link", { name: "Check fare", exact: true }).click();
   await page.getByRole("link", { name: "Select Innova Crysta", exact: true }).click();
   const widget = page.locator("#book");
@@ -226,7 +228,7 @@ test("the homepage loads no video on mobile or desktop and shows the logo", asyn
     await expect(page.locator("#home").getByRole("button", { name: /swipe to call/i })).toBeVisible();
   }
   expect(videos).toEqual([]);
-  await expect(page.locator("h1")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".hero-word-one")).toHaveCSS("opacity", "1");
 });
 
 test("homepage and 404 have no automated WCAG AA violations", async ({ page }) => {
@@ -259,8 +261,31 @@ test("metadata, structured data, contact links and security headers are consiste
   expect(response?.headers()["x-frame-options"]).toBe("DENY");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://www.nammaonewaydroptaxi.com");
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
-  const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? "{}");
-  expect(data.name).toBe(brand);
+  await expect(page).toHaveTitle("Villupuram Drop Taxi from ₹15/km | namma oneway drop taxi");
+  expect((await page.locator('meta[name="description"]').getAttribute("content"))!.length).toBeLessThanOrEqual(160);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /index, follow/);
+  await expect(page.locator('meta[name="keywords"]')).toHaveAttribute("content", /Villupuram drop taxi/);
+  await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
+  await expect(page.locator('meta[name="twitter:image"]')).toHaveCount(1);
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute("content", /namma oneway drop taxi/);
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#071a2e");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en-IN");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/One way drop taxi.*Villupuram/);
+  const levels = await page.locator("main h1, main h2, main h3").evaluateAll((nodes) => nodes.map((node) => Number(node.tagName[1])));
+  expect(levels[0]).toBe(1);
+  levels.forEach((level, index) => { if (index) expect(level - levels[index - 1]).toBeLessThanOrEqual(1); });
+  const scripts = page.locator('script[type="application/ld+json"]');
+  await expect(scripts).toHaveCount(1);
+  const data = JSON.parse(await scripts.textContent() ?? "{}");
+  const business = data["@graph"].find((node: { "@type": string }) => node["@type"] === "LocalBusiness");
+  expect(business).toMatchObject({ name: brand, telephone: "+917204994218" });
+  const missingAlt = await page.locator("img").evaluateAll((images) => images.filter((image) => !image.getAttribute("alt")).length);
+  expect(missingAlt).toBe(0);
+  const manifest = await (await request.get("/manifest.webmanifest")).json();
+  expect(manifest).toMatchObject({ name: brand, start_url: "/" });
+  for (const icon of manifest.icons) expect((await request.get(icon.src)).status()).toBe(200);
+  expect((await request.get("/apple-icon.png")).status()).toBe(200);
   const links = await page.locator("a[href]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")!));
   for (const href of links.filter((value) => value.startsWith("tel:"))) expect(href).toBe("tel:+917204994218");
   for (const href of links.filter((value) => value.startsWith("https://wa.me"))) expect(new URL(href).pathname).toBe("/917204994218");
@@ -272,4 +297,26 @@ test("metadata, structured data, contact links and security headers are consiste
   const localImage = new URL(image!);
   expect((await request.get(localImage.pathname + localImage.search)).status()).toBe(200);
   expect((await request.get("/icon.svg")).status()).toBe(200);
+});
+
+test("a long pickup never runs under the use-my-location button", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  const widget = page.locator("#book");
+  const input = widget.getByLabel("Pickup location", { exact: true });
+  await input.fill("Villupuram New Bus Stand, Tamil Nadu");
+  const inputBox = (await input.boundingBox())!;
+  const button = (await widget.getByRole("button", { name: "Use my current location" }).boundingBox())!;
+  const padding = await input.evaluate((element) => parseFloat(getComputedStyle(element).paddingRight));
+  expect(inputBox.x + inputBox.width - padding).toBeLessThanOrEqual(button.x + 1);
+});
+
+test("short trips are charged the minimum km", async ({ page }) => {
+  await openEstimate(page, { drop: "Pondicherry" });
+  await expect(page.locator("#booking-details").getByText("Approx. 45 km", { exact: true })).toBeVisible();
+  const sedan = cab(page, "Sedan");
+  await expect(sedan.getByText("₹2,350")).toBeVisible();
+  await expect(sedan.getByText("130 km × ₹15/km = ₹1,950")).toBeVisible();
+  await expect(sedan.getByText("Minimum 130 km for one way")).toBeVisible();
+  await expect(page.locator("#fleet").getByText(/Minimum 130 km for one way drops and 250 km for round trips/)).toBeVisible();
 });

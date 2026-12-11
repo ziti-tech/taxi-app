@@ -77,6 +77,8 @@ a, button, input, select { -webkit-tap-highlight-color: transparent; }
 .field:hover { border-color: #b8c3ce; }
 .field:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(37,99,235,.12); outline: none; }
 .field-error { border-color: var(--danger); }
+/* Room for a button inside the field, e.g. "use my location", so typed text never runs under it. */
+.field-with-action { padding-right: 2.75rem; }
 .route-grid { background-image: linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px); background-size: 32px 32px; }
 #home, #book, #booking-details, #routes, #fleet, #contact, [tabindex="-1"] { scroll-margin-top: 6rem; }
 [data-motion-paused="true"] .hero-motion * { animation-play-state: paused !important; }

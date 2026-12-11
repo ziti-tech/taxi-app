@@ -4,8 +4,9 @@ export type TripDetails = { tripType: TripType; pickup: string; drop: string; da
 export type PassengerDetails = { fullName: string; mobile: string; email?: string };
 export type Money = { amount: number; currency: "INR" };
 export type FareEstimate =
-  | { status: "estimated"; amount: Money; distanceKm: number; ratePerKm: number; kmCharge: number; driverBata: number; message: string }
-  | { status: "rate-only"; ratePerKm: number; driverBata: number; message: string }
+  /** distanceKm is the road distance; billedKm is what is charged (never below minimumKm). */
+  | { status: "estimated"; amount: Money; distanceKm: number; billedKm: number; minimumKm: number; ratePerKm: number; kmCharge: number; driverBata: number; message: string }
+  | { status: "rate-only"; ratePerKm: number; minimumKm: number; driverBata: number; message: string }
   | { status: "vehicle-required"; message: string };
 export type Vehicle = { id: VehicleId; name: string; exampleModels: string; passengers: number; luggage: number; ac: boolean; availability: "request" | "unavailable" };
 /** `routeKm` is the one-way road distance looked up for the current trip, or null until known. */

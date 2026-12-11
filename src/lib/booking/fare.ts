@@ -1,4 +1,4 @@
-import { driverBata, fareExclusions, tariff } from "@/config/tariff";
+import { driverBata, fareExclusions, minimumKm, tariff } from "@/config/tariff";
 import { placeAliases, routeDistancesKm, type KnownPlace } from "@/data/development-locations";
 import type { FareEstimate, TripDetails, TripType, VehicleId } from "@/types/booking";
 
@@ -37,16 +37,24 @@ export function estimateFare(trip: Pick<TripDetails, "pickup" | "drop" | "tripTy
   if (!isTariffVehicle(vehicleId)) return { status: "vehicle-required", message: "Choose a vehicle to see its per-km rate." };
   const rate = ratePerKm(vehicleId, trip.tripType);
   const distanceKm = tripDistanceKm(trip, oneWayKm);
-  if (distanceKm === null) return { status: "rate-only", ratePerKm: rate, driverBata, message: `₹${rate}/km + ₹${driverBata} driver bata. The operator will confirm the distance for this route. ${fareExclusions}` };
-  const kmCharge = distanceKm * rate;
-  return { status: "estimated", ratePerKm: rate, distanceKm, kmCharge, driverBata, amount: { amount: kmCharge + driverBata, currency: "INR" }, message: `Approx. ${distanceKm} km by road × ₹${rate}/km + ₹${driverBata} driver bata. Final km confirmed by the operator. ${fareExclusions}` };
+  const minimum = minimumKm[trip.tripType];
+  if (distanceKm === null) return { status: "rate-only", ratePerKm: rate, driverBata, minimumKm: minimum, message: `₹${rate}/km (minimum ${minimum} km) + ₹${driverBata} driver bata. The operator will confirm the distance for this route. ${fareExclusions}` };
+  const billedKm = Math.max(distanceKm, minimum);
+  const kmCharge = billedKm * rate;
+  const kmText = billedKm > distanceKm ? `Minimum ${minimum} km charged (approx. ${distanceKm} km by road)` : `Approx. ${distanceKm} km by road`;
+  return { status: "estimated", ratePerKm: rate, distanceKm, billedKm, minimumKm: minimum, kmCharge, driverBata, amount: { amount: kmCharge + driverBata, currency: "INR" }, message: `${kmText} × ₹${rate}/km + ₹${driverBata} driver bata. Final km confirmed by the operator. ${fareExclusions}` };
 }
 
 export function formatInr(amount: number) { return `₹${amount.toLocaleString("en-IN")}`; }
 
 /** One-line fare text for summaries and the WhatsApp message. */
 export function describeFare(fare: FareEstimate) {
-  if (fare.status === "estimated") return `${formatInr(fare.amount.amount)} estimated (approx. ${fare.distanceKm} km × ₹${fare.ratePerKm}/km = ${formatInr(fare.kmCharge)} + driver bata ${formatInr(fare.driverBata)})`;
-  if (fare.status === "rate-only") return `₹${fare.ratePerKm}/km + driver bata ${formatInr(fare.driverBata)}, distance to be confirmed`;
+  if (fare.status === "estimated") return `${formatInr(fare.amount.amount)} estimated (${describeKm(fare)} × ₹${fare.ratePerKm}/km = ${formatInr(fare.kmCharge)} + driver bata ${formatInr(fare.driverBata)})`;
+  if (fare.status === "rate-only") return `₹${fare.ratePerKm}/km (minimum ${fare.minimumKm} km) + driver bata ${formatInr(fare.driverBata)}, distance to be confirmed`;
   return "To be confirmed";
+}
+
+/** "approx. 165 km", or "minimum 130 km (approx. 45 km)" when the trip is shorter than the minimum. */
+export function describeKm(fare: Extract<FareEstimate, { status: "estimated" }>) {
+  return fare.billedKm > fare.distanceKm ? `minimum ${fare.billedKm} km (approx. ${fare.distanceKm} km)` : `approx. ${fare.distanceKm} km`;
 }

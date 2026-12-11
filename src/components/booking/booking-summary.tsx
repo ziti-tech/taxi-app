@@ -2,7 +2,7 @@ import { ArrowDown, CalendarDays, CarFront, MapPin, Repeat2, UserRound } from "l
 import { tripTypeLabels } from "@/config/tariff";
 import { bookingVehicles } from "@/data/booking-vehicles";
 import { formatTripDateTime } from "@/lib/booking/date-time";
-import { estimateFare, formatInr } from "@/lib/booking/fare";
+import { describeKm, estimateFare, formatInr } from "@/lib/booking/fare";
 import type { BookingDraft } from "@/types/booking";
 
 export function BookingSummary({ draft }: { draft: BookingDraft }) {
@@ -23,7 +23,7 @@ export function BookingSummary({ draft }: { draft: BookingDraft }) {
     {fare.status !== "vehicle-required" && <div className="mt-4 rounded-xl bg-warm-50 p-3">
       <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">{fare.status === "estimated" ? "Estimated fare" : "Fare"}</p>
       <p className="mt-1 text-sm font-extrabold text-navy-950">{fare.status === "estimated" ? formatInr(fare.amount.amount) : `₹${fare.ratePerKm}/km`}</p>
-      <p className="mt-1 text-xs text-muted">{fare.status === "estimated" ? `${fare.distanceKm} km × ₹${fare.ratePerKm}/km + driver bata ${formatInr(fare.driverBata)}` : `+ driver bata ${formatInr(fare.driverBata)}`}</p>
+      <p className="mt-1 text-xs text-muted">{fare.status === "estimated" ? `${describeKm(fare)} × ₹${fare.ratePerKm}/km + driver bata ${formatInr(fare.driverBata)}` : `Minimum ${fare.minimumKm} km + driver bata ${formatInr(fare.driverBata)}`}</p>
     </div>}
   </aside>;
 }

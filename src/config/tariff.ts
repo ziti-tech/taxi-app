@@ -14,6 +14,9 @@ export const tariff: Record<VehicleId, Record<TripType, number>> = {
 /** Driver allowance (bata) added once to every trip, for every vehicle. */
 export const driverBata = 400;
 
+/** Minimum distance charged per trip. Round trips count both ways together. */
+export const minimumKm: Record<TripType, number> = { "one-way": 130, "round-trip": 250 };
+
 export const tripTypeLabels: Record<TripType, string> = { "one-way": "One way drop", "round-trip": "Round trip" };
 
 /** What the distance-based estimate does not include; the operator confirms these. */

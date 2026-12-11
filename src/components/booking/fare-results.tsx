@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, Luggage, Pencil, UsersRound } from "lucide-react";
 import { FaWhatsapp } from "react-icons/fa6";
-import { fareExclusions, tripTypeLabels } from "@/config/tariff";
+import { fareExclusions, minimumKm, tripTypeLabels } from "@/config/tariff";
 import { siteConfig } from "@/config/site";
 import { bookingVehicles } from "@/data/booking-vehicles";
 import { formatTripDateTime } from "@/lib/booking/date-time";
@@ -71,10 +71,10 @@ export function FareResults({ request, onEdit }: { request: BookingRequest; onEd
         <div className="mt-4 flex-1 rounded-xl bg-warm-50 p-3">
           {loading ? <p className="h-14 animate-pulse rounded-lg bg-line/60" aria-hidden="true" /> : fare.status === "estimated" ? <>
             <p className="text-2xl font-extrabold text-navy-950">{formatInr(fare.amount.amount)}</p>
-            <p className="mt-1 text-xs leading-5 text-muted">{fare.distanceKm} km × ₹{fare.ratePerKm}/km = {formatInr(fare.kmCharge)}<br />+ Driver bata {formatInr(fare.driverBata)}</p>
+            <p className="mt-1 text-xs leading-5 text-muted">{fare.billedKm} km × ₹{fare.ratePerKm}/km = {formatInr(fare.kmCharge)}<br />+ Driver bata {formatInr(fare.driverBata)}</p>{fare.billedKm > fare.distanceKm && <p className="mt-1 text-xs font-bold text-navy-900">Minimum {fare.minimumKm} km {trip.tripType === "round-trip" ? "for round trips" : "for one way"}</p>}
           </> : fare.status === "rate-only" ? <>
             <p className="text-2xl font-extrabold text-navy-950">₹{fare.ratePerKm}<span className="text-sm font-bold text-muted">/km</span></p>
-            <p className="mt-1 text-xs leading-5 text-muted">+ Driver bata {formatInr(fare.driverBata)}. Distance confirmed on call.</p>
+            <p className="mt-1 text-xs leading-5 text-muted">Minimum {fare.minimumKm} km + driver bata {formatInr(fare.driverBata)}. Distance confirmed on call.</p>
           </> : null}
         </div>
         <button type="button" onClick={() => book(vehicle.id)} disabled={loading} className="btn btn-primary mt-4 w-full disabled:cursor-wait disabled:opacity-60"><FaWhatsapp aria-hidden="true" size={18} />Book {vehicle.name}</button>
@@ -82,6 +82,6 @@ export function FareResults({ request, onEdit }: { request: BookingRequest; onEd
     })}</div>
 
     {error && <p role="alert" className="mt-4 rounded-xl border border-danger/25 bg-[#fff5f4] p-4 text-sm font-bold text-danger">{error}</p>}
-    <p className="mt-4 text-xs leading-5 text-muted">{fareExclusions} Final km confirmed by the operator. Booking opens WhatsApp with your trip details. Tap <strong>Send</strong> there to confirm with us.</p>
+    <p className="mt-4 text-xs leading-5 text-muted">{fareExclusions} Minimum {minimumKm["one-way"]} km for one way and {minimumKm["round-trip"]} km for round trips. Final km confirmed by the operator. Booking opens WhatsApp with your trip details. Tap <strong>Send</strong> there to confirm with us.</p>
   </div>;
 }

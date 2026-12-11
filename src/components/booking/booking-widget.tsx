@@ -41,7 +41,7 @@ export function BookingWidget() {
           <Controller name="returnDate" control={control} render={({ field }) => <DateTimePickerField mode="date" label="Return date" value={field.value ?? ""} onChange={field.onChange} inputRef={field.ref} error={errors.returnDate?.message} />} />
           <Controller name="returnTime" control={control} render={({ field }) => <DateTimePickerField mode="time" label="Return time" value={field.value ?? ""} onChange={field.onChange} inputRef={field.ref} error={errors.returnTime?.message} />} />
         </>}
-        <Field label="Mobile number" icon={Phone} error={errors.mobile?.message} required><input className={cn("field", errors.mobile && "field-error")} type="tel" inputMode="tel" autoComplete="tel" maxLength={16} placeholder="Mobile number" {...register("mobile")} /></Field>
+        <Field label="Mobile number" icon={Phone} error={errors.mobile?.message} required><input className={cn("field", errors.mobile && "field-error")} type="tel" inputMode="tel" autoComplete="tel" maxLength={16} placeholder="Mobile" {...register("mobile")} /></Field>
         <Field label="Full name" icon={UserRound} error={errors.fullName?.message} required><input className={cn("field", errors.fullName && "field-error")} autoComplete="name" maxLength={80} placeholder="Full name" {...register("fullName")} /></Field>
         <div className="col-span-2"><Field label="Email (optional)" icon={Mail} error={errors.email?.message}><input className={cn("field", errors.email && "field-error")} type="email" autoComplete="email" maxLength={254} placeholder="you@example.com" {...register("email")} /></Field></div>
       </div>

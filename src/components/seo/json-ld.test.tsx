@@ -15,13 +15,18 @@ describe("JSON-LD output", () => {
     expect(JSON.parse(payload!)).toEqual(data);
   });
 
-  it("describes the visible taxi business without unconfirmed offers or ratings", () => {
+  it("describes the business, its service area and the published per-km rates, without ratings or hours", () => {
     const schema = createTaxiServiceSchema();
-    expect(schema.name).toBe(siteConfig.businessName);
-    expect(schema.provider).toMatchObject({ "@type": "Organization", address: siteConfig.address, telephone: siteConfig.phone });
-    expect(schema).not.toHaveProperty("address");
-    expect(schema).not.toHaveProperty("offers");
-    expect(schema).not.toHaveProperty("aggregateRating");
-    expect(schema).not.toHaveProperty("openingHours");
+    const byType = Object.fromEntries(schema["@graph"].map((node) => [node["@type"], node as Record<string, unknown>]));
+    expect(Object.keys(byType).sort()).toEqual(["LocalBusiness", "TaxiService", "WebSite"]);
+    const business = byType.LocalBusiness;
+    expect(business).toMatchObject({ name: siteConfig.businessName, telephone: siteConfig.phone, priceRange: "₹14–₹22 per km", address: { addressLocality: "Villupuram", addressCountry: "IN" } });
+    expect(business).not.toHaveProperty("aggregateRating");
+    expect(business).not.toHaveProperty("openingHours");
+    expect(byType.TaxiService.provider).toEqual({ "@id": business["@id"] });
+    const offers = (byType.TaxiService.hasOfferCatalog as { itemListElement: { name: string; priceSpecification: { price: number; unitCode: string } }[] }).itemListElement;
+    expect(offers).toHaveLength(6);
+    expect(offers.find((offer) => offer.name === "Sedan one way drop")?.priceSpecification).toMatchObject({ price: 15, unitCode: "KMT" });
+    expect(JSON.stringify(schema)).not.toMatch(/aggregateRating|review/i);
   });
 });
