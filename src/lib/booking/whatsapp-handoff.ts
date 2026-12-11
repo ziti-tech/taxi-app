@@ -1,8 +1,10 @@
+import { tripTypeLabels } from "@/config/tariff";
 import { bookingVehicles } from "@/data/booking-vehicles";
 import { createTripSchema, passengerSchema } from "@/schemas/booking";
 import type { BookingDraft } from "@/types/booking";
 import { isVehicleEligible } from "./booking-draft";
 import { formatTripDateTime } from "./date-time";
+import { describeFare, estimateFare } from "./fare";
 import { normalizeIndianMobile } from "./phone";
 
 export type WhatsAppHandoff = { status: "ready-to-send"; url: string; message: string };
@@ -17,18 +19,19 @@ export function createWhatsAppHandoff(draft: BookingDraft, businessNumber: strin
   if (!/^[1-9]\d{7,14}$/.test(number)) throw new Error("WhatsApp booking is unavailable. Please call the operator.");
   const lines = [
     "Taxi booking enquiry",
-    `Trip: ${trip.tripType === "round-trip" ? "Round trip" : trip.tripType === "outstation" ? "Outstation" : "One way"}`,
+    `Trip: ${tripTypeLabels[trip.tripType]}`,
     `Pickup: ${trip.pickup}`,
     `Drop: ${trip.drop}`,
     `Pickup date and time: ${formatTripDateTime(trip.date, trip.time)} IST`,
     ...(trip.tripType === "round-trip" && trip.returnDate && trip.returnTime ? [`Return: ${formatTripDateTime(trip.returnDate, trip.returnTime)} IST`] : []),
     `Passengers: ${trip.passengers}`,
     `Vehicle: ${vehicle.name}`,
+    `Fare: ${describeFare(estimateFare(trip, vehicle.id))}`,
     `Name: ${passenger.fullName}`,
     `Mobile: ${normalizeIndianMobile(passenger.mobile)}`,
     ...(passenger.email ? [`Email: ${passenger.email}`] : []),
     ...(passenger.pickupNote ? [`Pickup note: ${passenger.pickupNote}`] : []),
-    "Please confirm the fare and availability. This enquiry is not a confirmed booking.",
+    "Please confirm the final fare and availability. This enquiry is not a confirmed booking.",
   ];
   const message = lines.join("\n");
   return { status: "ready-to-send", url: `https://wa.me/${number}?text=${encodeURIComponent(message)}`, message };

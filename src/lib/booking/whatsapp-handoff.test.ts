@@ -8,7 +8,7 @@ import { parseTripPrefill } from "./booking-draft";
 const now = new Date("2026-08-20T00:00:00Z");
 const draft: BookingDraft = {
   trip: { tripType: "one-way", pickup: "Villupuram", drop: "Chennai", date: "2026-08-21", time: "08:30", passengers: 2 },
-  vehicleId: "sedan", fare: null,
+  vehicleId: "sedan",
   passenger: { fullName: "Test Passenger", mobile: "9876543210", pickupNote: "Gate A & B? Follow #2" },
 };
 describe("validated user-controlled WhatsApp handoff", () => {
@@ -22,7 +22,7 @@ describe("validated user-controlled WhatsApp handoff", () => {
     expect(result.message).toContain("Mobile: +919876543210");
     expect(result.message).toContain("not a confirmed booking");
     expect(result.status).toBe("ready-to-send");
-    expect(result.message).not.toContain("DEV-");
+    expect(result.message).toContain("Fare: ₹2,400 estimated (approx. 160 km × ₹15/km)");
   });
   it("includes the return only for round trips", () => {
     const trip = { ...draft.trip!, returnDate: "2026-08-22", returnTime: "18:30" };

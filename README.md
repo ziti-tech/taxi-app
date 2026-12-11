@@ -17,7 +17,13 @@ Open [http://localhost:3000](http://localhost:3000). The main page is `src/app/p
 
 The default site origin is `https://www.nammaonewaydroptaxi.com`. Set `NEXT_PUBLIC_SITE_URL` in the deployment environment when using a different canonical origin.
 
-Booking uses development adapters for location suggestions, fare estimates and request submission. Connect production services and configure approved pricing before treating development references as confirmed bookings. Phone and WhatsApp links use the contact details in `src/config/site.ts`.
+Fares are charged per km. Rates by vehicle and trip type live in `src/config/tariff.ts`; change them there and every price on the site and in the WhatsApp enquiry follows. Approximate route distances for the on-screen estimate are in `src/data/development-locations.ts`. Routes not in that table show the per-km rate and the operator confirms the distance. Booking requests are handed to WhatsApp for the customer to send. Phone and WhatsApp links use the contact details in `src/config/site.ts`.
+
+| Vehicle | One way drop | Round trip |
+| --- | --- | --- |
+| Sedan | ₹15/km | ₹14/km |
+| SUV | ₹20/km | ₹19/km |
+| Innova Crysta | ₹22/km | ₹20/km |
 
 ## Checks
 

@@ -10,7 +10,7 @@ import "./globals.css";
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
 const title = `${siteConfig.businessName} | Taxi booking in Villupuram`;
-const description = "Request one-way, round-trip and outstation taxis from Villupuram. Choose your route and vehicle, then contact the operator to confirm your fare and ride.";
+const description = "One way drop taxi from Villupuram from ₹15/km and round trips from ₹14/km. Sedan, SUV and Innova Crysta for outstation travel across Tamil Nadu.";
 export const metadata: Metadata = {
   ...createMetadata({ title, description, path: "/" }),
   metadataBase: new URL(siteConfig.url),

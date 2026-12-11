@@ -98,6 +98,7 @@ test("route/fleet selection and the full enquiry stay in one document without se
   expect(handoff.searchParams.get("text")).toContain("Audit Test Passenger");
   expect(handoff.searchParams.get("text")).toContain("Innova Crysta");
   expect(handoff.searchParams.get("text")).toContain("Chennai");
+  expect(handoff.searchParams.get("text")).toContain("Fare: ₹3,520 estimated (approx. 160 km × ₹22/km)");
   expect(await page.evaluate(() => (window as Window & { auditHandoff?: string }).auditHandoff)).toBe(href);
   await expect(flow.getByText(/enquiry has not been sent by this website/)).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/");
@@ -116,7 +117,9 @@ test("trip edits, capacity checks and draft restoration retain the latest journe
   await flow.getByRole("button", { name: "Continue to rides", exact: true }).click();
   await expect(flow.getByRole("radio", { name: /^Sedan/ })).toBeDisabled();
   await expect(flow.getByRole("button", { name: "Continue to details", exact: true })).toBeDisabled();
-  await flow.getByRole("radio", { name: "Innova", exact: true }).click();
+  await expect(flow.getByRole("radio", { name: "SUV", exact: true })).toBeDisabled();
+  await flow.getByRole("radio", { name: "Innova Crysta", exact: true }).click();
+  await expect(flow.getByText("Estimated fare ₹6,600")).toBeVisible();
   await flow.getByRole("button", { name: "Back to trip form", exact: true }).first().click();
   await expect(page.locator("#book").getByLabel("Drop location", { exact: true })).toHaveValue("Madurai");
   await page.evaluate(() => window.history.replaceState(null, "", "/"));
@@ -125,7 +128,34 @@ test("trip edits, capacity checks and draft restoration retain the latest journe
   await expect(widget.getByLabel("Drop location", { exact: true })).toHaveValue("Madurai");
   await expect(widget.getByLabel("Passengers", { exact: true })).toHaveValue("7");
   await widget.getByRole("button", { name: "Check fare", exact: true }).click();
-  await expect(flow.getByRole("radio", { name: "Innova", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(flow.getByRole("radio", { name: "Innova Crysta", exact: true })).toHaveAttribute("aria-checked", "true");
+});
+
+test("fleet and ride step show the per-km tariff and update the estimate per vehicle and trip type", async ({ page }) => {
+  await page.goto("/");
+  const fleet = page.locator("#fleet");
+  for (const [name, oneWay, roundTrip] of [["Sedan", "₹15/km", "₹14/km"], ["SUV", "₹20/km", "₹19/km"], ["Innova Crysta", "₹22/km", "₹20/km"]]) {
+    const card = fleet.locator("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await expect(card.locator("dd").nth(0)).toHaveText(oneWay);
+    await expect(card.locator("dd").nth(1)).toHaveText(roundTrip);
+  }
+  await openRides(page);
+  const flow = page.locator("#booking-details");
+  await expect(flow.getByText("Approx. 160 km", { exact: true })).toBeVisible();
+  await flow.getByRole("radio", { name: "Sedan", exact: true }).click();
+  await expect(flow.getByText("Estimated fare ₹2,400")).toBeVisible();
+  await flow.getByRole("radio", { name: "SUV", exact: true }).click();
+  await expect(flow.getByText("Estimated fare ₹3,200")).toBeVisible();
+  await flow.getByRole("button", { name: "Back", exact: true }).click();
+  await flow.locator("label").filter({ hasText: "Round trip" }).click();
+  await flow.locator('[data-picker-label="Return date"]').click();
+  await page.getByRole("dialog", { name: "Choose return date" }).getByLabel("Next month", { exact: true }).click();
+  await page.getByRole("dialog", { name: "Choose return date" }).locator("button[data-date]:not(:disabled)").nth(10).click();
+  await flow.locator('[data-picker-label="Return time"]').click();
+  await page.getByRole("dialog", { name: "Choose return time" }).getByRole("button", { name: /^6:00\s*pm$/i }).click();
+  await flow.getByRole("button", { name: "Continue to rides", exact: true }).click();
+  await expect(flow.getByText("Approx. 320 km (both ways)", { exact: true })).toBeVisible();
+  await expect(flow.getByText("Estimated fare ₹6,080")).toBeVisible();
 });
 
 test("validation and keyboard date/time dialogs work at 320px", async ({ page }) => {
@@ -191,7 +221,7 @@ test("metadata, structured data, contact links and security headers are consiste
   const response = await page.goto("/");
   expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
   expect(response?.headers()["x-frame-options"]).toBe("DENY");
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://www.nammaonewaydroptaxi.com/");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://www.nammaonewaydroptaxi.com");
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
   const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? "{}");
   expect(data.name).toBe(brand);

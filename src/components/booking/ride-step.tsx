@@ -1,16 +1,34 @@
 "use client";
-import { AlertCircle, LoaderCircle, RefreshCw } from "lucide-react";
+import { IndianRupee, Route } from "lucide-react";
+import { tripTypeLabels } from "@/config/tariff";
 import { bookingVehicles } from "@/data/booking-vehicles";
 import { isVehicleEligible } from "@/lib/booking/booking-draft";
-import type { FareEstimate, TripDetails } from "@/types/booking";
+import { estimateFare, formatInr, tripDistanceKm } from "@/lib/booking/fare";
+import type { TripDetails } from "@/types/booking";
 import { VehicleOption } from "./vehicle-option";
-export function RideStep({ trip, fare, fareLoading, selected, onSelect, onRetry, onBack, onContinue }: { trip: TripDetails; fare: FareEstimate | null; fareLoading: boolean; selected: string | null; onSelect: (id: string) => void; onRetry: () => void; onBack: () => void; onContinue: () => void }) { const eligibleVehicles = bookingVehicles.filter((vehicle) => isVehicleEligible(vehicle.id, trip.passengers)); return <section aria-labelledby="ride-step-title"><h2 id="ride-step-title" tabIndex={-1} className="text-2xl font-extrabold tracking-tight text-navy-950 sm:text-3xl">Choose your ride</h2><p className="mt-2 text-sm leading-6 text-muted">Select a suitable category. Exact models depend on availability.</p><div aria-live="polite" className="mt-6 rounded-xl border border-line bg-warm-50 p-4">{fareLoading ? <p className="flex items-center gap-2 text-sm font-bold text-muted"><LoaderCircle className="animate-spin" size={18}/>Checking fare status…</p> : fare?.status === "available" ? <div><p className="font-extrabold text-navy-950">Demo estimate: ₹{fare.amount.amount.toLocaleString("en-IN")}</p><p className="mt-1 text-xs font-bold text-danger">{fare.disclaimer}</p></div> : <div className="flex items-start gap-3"><AlertCircle className="mt-0.5 shrink-0 text-amber-600" size={19}/><div><p className="text-sm font-extrabold text-navy-950">{fare?.status === "confirmation-required" ? "Fare to be confirmed" : "Automatic estimate unavailable"}</p><p className="mt-1 text-sm leading-5 text-muted">{fare?.message ?? "Fare information is being prepared."}</p>{fare && ["error","unsupported"].includes(fare.status) && <button type="button" onClick={onRetry} className="mt-2 inline-flex items-center gap-1.5 text-xs font-extrabold text-navy-900"><RefreshCw size={14}/>Retry estimate</button>}</div></div>}</div>
-  <div role="radiogroup" aria-label="Vehicle category" className="mt-6 grid gap-3" onKeyDown={(event) => {
-    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]:not(:disabled)'));
-    if (!options.length) return;
-    const index = options.indexOf(document.activeElement as HTMLButtonElement);
-    const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (index + (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1) + options.length) % options.length;
-    options[next].focus(); options[next].click();
-  }}>{bookingVehicles.map((vehicle) => <VehicleOption key={vehicle.id} tabIndex={vehicle.id === (selected ?? eligibleVehicles[0]?.id) ? 0 : -1} vehicle={vehicle} selected={selected === vehicle.id} eligible={isVehicleEligible(vehicle.id, trip.passengers)} passengers={trip.passengers} onSelect={() => onSelect(vehicle.id)}/>)}</div>{!selected && <p className="mt-3 text-sm font-bold text-danger" aria-live="polite">Choose a suitable vehicle to continue.</p>}<div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between"><button type="button" onClick={onBack} className="btn border border-line bg-white text-navy-900">Back</button><button type="button" disabled={!selected || !isVehicleEligible(selected, trip.passengers)} onClick={onContinue} className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-50">Continue to details</button></div></section>; }
+
+export function RideStep({ trip, selected, onSelect, onBack, onContinue }: { trip: TripDetails; selected: string | null; onSelect: (id: string) => void; onBack: () => void; onContinue: () => void }) {
+  const eligibleVehicles = bookingVehicles.filter((vehicle) => isVehicleEligible(vehicle.id, trip.passengers));
+  const distance = tripDistanceKm(trip);
+  const fare = estimateFare(trip, selected);
+  return <section aria-labelledby="ride-step-title">
+    <h2 id="ride-step-title" tabIndex={-1} className="text-2xl font-extrabold tracking-tight text-navy-950 sm:text-3xl">Choose your ride</h2>
+    <p className="mt-2 text-sm leading-6 text-muted">{tripTypeLabels[trip.tripType]} fares are charged per km. Exact models depend on availability.</p>
+    <div aria-live="polite" className="mt-6 rounded-xl border border-line bg-warm-50 p-4">
+      <p className="flex items-center gap-2 text-sm font-extrabold text-navy-950"><Route aria-hidden="true" size={17} className="shrink-0 text-amber-600" />{distance !== null ? `Approx. ${distance} km${trip.tripType === "round-trip" ? " (both ways)" : ""}` : "Distance confirmed by the operator"}</p>
+      {fare.status === "estimated" && <p className="mt-2 flex items-center gap-2 text-lg font-extrabold text-navy-950"><IndianRupee aria-hidden="true" size={18} className="shrink-0 text-amber-600" />Estimated fare {formatInr(fare.amount.amount)}</p>}
+      <p className="mt-1 text-sm leading-5 text-muted">{fare.message}</p>
+    </div>
+    <div role="radiogroup" aria-label="Vehicle category" className="mt-6 grid gap-3" onKeyDown={(event) => {
+      if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]:not(:disabled)'));
+      if (!options.length) return;
+      const index = options.indexOf(document.activeElement as HTMLButtonElement);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (index + (event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1) + options.length) % options.length;
+      options[next].focus(); options[next].click();
+    }}>{bookingVehicles.map((vehicle) => <VehicleOption key={vehicle.id} tabIndex={vehicle.id === (selected ?? eligibleVehicles[0]?.id) ? 0 : -1} vehicle={vehicle} fare={estimateFare(trip, vehicle.id)} selected={selected === vehicle.id} eligible={isVehicleEligible(vehicle.id, trip.passengers)} passengers={trip.passengers} onSelect={() => onSelect(vehicle.id)} />)}</div>
+    {!selected && <p className="mt-3 text-sm font-bold text-danger" aria-live="polite">Choose a suitable vehicle to continue.</p>}
+    <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between"><button type="button" onClick={onBack} className="btn border border-line bg-white text-navy-900">Back</button><button type="button" disabled={!selected || !isVehicleEligible(selected, trip.passengers)} onClick={onContinue} className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-50">Continue to details</button></div>
+  </section>;
+}
